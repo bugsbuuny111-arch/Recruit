@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Rekrutacja">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="rekrutacja-192.png">
-<link rel="apple-touch-icon" href="rekrutacja-180.png">
+<link rel="icon" href="rekrutacja-b-192.png">
+<link rel="apple-touch-icon" href="rekrutacja-b-180.png">
 <style>
 :root{color-scheme:light;--bg:#dbe4f7;--ink:#111a31;--mute:#46536f;--ac:#1267e6;--ac2:#0b57cc;--on:#fff;--line:rgba(255,255,255,.8);--hair:rgba(40,60,110,.13);--ok:#0c6b3c;--warn:#8b4700;--bad:#b3192f;
 --card:linear-gradient(155deg,rgba(255,255,255,.74),rgba(255,255,255,.42) 60%,rgba(255,255,255,.56));--glass:blur(26px) saturate(180%);--hi:inset 0 1px 0 #fff,0 8px 24px rgba(50,75,150,.13);
@@ -103,7 +103,7 @@ button.card,.hit{cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app"><div class="splash"><div><img class="mark big" src="rekrutacja-192.png" alt="" width="92" height="92"><div class="logo">Rekrutacja<i>.</i></div></div></div></div>
+<div id="app"><div class="splash"><div><img class="mark big" src="rekrutacja-b-192.png" alt="" width="92" height="92"><div class="logo">Rekrutacja<i>.</i></div></div></div></div>
 <div id="ovl"></div><div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -298,7 +298,7 @@ function viewHome(){
   ${pl.length ? `<div class="card" style="margin-top:20px"><div class="row sp"><h3>Найближчі пости</h3><button class="linkb" data-act="go" data-id="publications" data-f="planned">Всі ${GO}</button></div>${pl.map(p => { const v = by('vacancies', p.vacancy_id); return `<button class="pr" ${at('open', 'publications', p.id)}>${jobTile(v)}<span class="g"><b>${esc(v?.title || p.group_name)}</b><small>${esc([p.planned_at ? when(p.planned_at) : 'Без дати', p.group_name].join(' • '))}</small></span><span style="color:var(--ac);width:22px">${F.clock}</span></button>`; }).join('')}</div>` : ''}`;
 }
 const TABS = [['home','Огляд',F.home],['vacancies','Вакансії',F.case,'Керуй відкритими позиціями'],['candidates','Кандидати',F.users,'Усі, з ким працюєш'],['publications','Пости',F.doc,'План для груп Facebook'],['commissions','Комісії',F.zl,'Очікувані й виплачені']];
-const LOGO = '<img class="mark big" src="rekrutacja-192.png" alt="" width="92" height="92"><div class="logo">Rekrutacja<i>.</i></div>';
+const LOGO = '<img class="mark big" src="rekrutacja-b-192.png" alt="" width="92" height="92"><div class="logo">Rekrutacja<i>.</i></div>';
 function viewAuth(){
   const reg = S.authMode === 'register';
   return `<div class="wrap" style="padding-bottom:var(--end)"><div style="text-align:center;margin:40px 0 22px">${LOGO}<p class="mute" style="margin-top:6px">Вакансії, кандидати, комісії</p></div>
@@ -315,7 +315,7 @@ function render(){
   else if (S.err) h = `<div class="wrap"><div class="banner red">${F.warn}<span>${esc(S.err)}</span></div><button class="btn w" data-act="retry">Спробувати ще раз</button></div>`;
   else if (!S.user && !S.demo) h = viewAuth();
   else { const t = TABS.find(x => x[0] === S.tab), home = S.tab === 'home', d = new Date().toLocaleDateString('uk-UA', { weekday:'long', day:'numeric', month:'long' });
-    h = `<div class="wrap"><div class="brand"><img class="mark" src="rekrutacja-192.png" alt="" width="46" height="46"><b>Rekrutacja<i>.</i></b><button class="icon" data-act="settings" aria-label="Налаштування">${oi(I.gear)}</button></div>
+    h = `<div class="wrap"><div class="brand"><img class="mark" src="rekrutacja-b-192.png" alt="" width="46" height="46"><b>Rekrutacja<i>.</i></b><button class="icon" data-act="settings" aria-label="Налаштування">${oi(I.gear)}</button></div>
     ${S.demo ? `<div class="banner"><span>Це приклади, нічого не зберігається.</span><button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}
     <div class="top"><div><h1>${t[1]}</h1><p>${home ? d[0].toUpperCase() + d.slice(1) : t[3]}</p></div>${home ? '' : `<button class="btn" data-act="add" data-t="${S.tab}">${PLUS}Додати</button>`}</div>
     <main>${home ? viewHome() : viewList(S.tab)}</main></div>
