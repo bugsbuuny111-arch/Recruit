@@ -1,10 +1,10 @@
 {
   "id": "./", "name": "Rekrutacja", "short_name": "Rekrutacja", "description": "Вакансії, кандидати, публікації та комісії",
   "lang": "uk", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
-  "background_color": "#070a12", "theme_color": "#070a12",
+  "background_color": "#dfe7f7", "theme_color": "#dfe7f7",
   "icons": [
-    { "src": "logo-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "logo-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "logo-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "rekrutacja-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "rekrutacja-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "rekrutacja-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }
