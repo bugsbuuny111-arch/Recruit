@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Рекрут</title>
+<meta name="theme-color" content="#070a12">
+<meta name="robots" content="noindex">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Рекрут">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+:root{color-scheme:dark;--bg:#070a12;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.15);--ink:#fff;--mute:rgba(235,240,250,.66);--ac:#64b5ff;--ac2:#a5d3ff;--on:#06182b;--ok:#7fe3b4;--warn:#ffc27a;--bad:#ff8b98;
+--glass:blur(28px) saturate(160%);--hi:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;color:var(--ink);font:16px/1.45 -apple-system,"SF Pro Text",Inter,Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;min-height:100dvh}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(120% 60% at 15% 0%,#15396b 0%,rgba(21,57,107,0) 60%),radial-gradient(90% 50% at 100% 70%,#123f42 0%,rgba(18,63,66,0) 65%),var(--bg)}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:700;letter-spacing:-.4px;line-height:1.15;text-wrap:balance}h2{font-size:24px}h3{font-size:17px}
+button,input,textarea,select{font:inherit;color:inherit}
+input,textarea,select{width:100%;background:rgba(0,0,0,.28);border:1px solid var(--line);border-radius:14px;padding:11px 14px;font-size:16px;outline:none;min-height:46px}
+select option{background:#141b2a}
+input:focus,textarea:focus,select:focus{border-color:var(--ac)}
+textarea{resize:vertical;min-height:110px}
+input[type=checkbox]{width:22px;height:22px;min-height:0;accent-color:var(--ac);flex:none}
+label.f{display:block;font-size:13px;color:var(--mute);margin:12px 0 6px}
+label.c{display:flex;gap:10px;align-items:center;margin-top:14px;min-height:44px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.btn{min-height:44px;border:0;border-radius:22px;padding:0 18px;background:var(--ac);color:var(--on);font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-decoration:none}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.btn.danger{background:transparent;color:var(--bad);border:1px solid rgba(255,139,152,.4)}
+.btn.w{width:100%;margin-top:10px}.btn:disabled{opacity:.5}
+.btn svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2.2;stroke-linecap:round}
+:focus-visible{outline:2px solid var(--ac2);outline-offset:2px}
+.icon{width:44px;height:44px;border-radius:22px;display:grid;place-items:center;cursor:pointer;flex:none;padding:0}
+.icon svg,.tab svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.gb,.card{background:var(--card);border:1px solid var(--line);color:#fff;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--hi)}
+.card{display:block;width:100%;text-align:left;border-radius:24px;padding:16px;overflow-wrap:anywhere}
+button.card{cursor:pointer}
+.mute{color:var(--mute)}.small{font-size:13.5px}
+.row{display:flex;gap:8px;align-items:center}.sp{justify-content:space-between}
+.wrap{max-width:560px;margin:0 auto;padding:calc(var(--st) + 14px) 18px calc(var(--sb) + 110px)}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:16px;min-height:44px}.top h1{font-size:30px}
+.banner{border-radius:18px;padding:12px 14px;font-size:14px;margin-bottom:14px;background:rgba(255,194,122,.12);border:1px solid rgba(255,194,122,.3);color:#ffe0ba}
+.banner.info{background:rgba(100,181,255,.12);border-color:rgba(100,181,255,.3);color:#d3e9ff}
+.tabs{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 14px);width:calc(100% - 28px);max-width:532px;height:64px;border-radius:32px;padding:6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:rgba(22,30,46,.72);border:1px solid var(--line);-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:var(--hi)}
+.tab{border:0;background:none;color:var(--mute);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:26px;cursor:pointer;padding:0}
+.tab.on{color:#fff;background:rgba(255,255,255,.14)}.tab span{font-size:11px;white-space:nowrap}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px}.stats .card{padding:14px 16px}.stats b{display:block;font-size:26px;letter-spacing:-.6px;line-height:1.2;font-variant-numeric:tabular-nums}
+.list{display:grid;gap:10px}.sec{margin:22px 0 10px}
+.chips{display:flex;gap:8px;overflow-x:auto;margin:0 -18px 14px;padding:2px 18px;scrollbar-width:none}.chips::-webkit-scrollbar{display:none}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:20px;min-height:40px;padding:0 14px;font-size:14px;white-space:nowrap;cursor:pointer;flex:none}
+.chip.on{background:var(--ac);color:var(--on);border-color:transparent;font-weight:600}
+.badge{display:inline-block;font-size:12.5px;font-weight:600;border-radius:999px;padding:3px 10px;background:rgba(255,255,255,.12);white-space:nowrap;flex:none}
+.badge.ok{background:rgba(127,227,180,.18);color:var(--ok)}.badge.warn{background:rgba(255,194,122,.17);color:var(--warn)}.badge.ac{background:rgba(100,181,255,.2);color:var(--ac2)}.badge.bad{background:rgba(255,139,152,.16);color:var(--bad)}
+.meta{margin-top:6px;color:var(--mute);font-size:14px}
+.empty{text-align:center;padding:34px 18px;color:var(--mute)}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:3px;gap:3px;margin-bottom:14px}
+.seg button{border:0;border-radius:20px;min-height:42px;background:none;cursor:pointer;color:var(--mute)}.seg button.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
+.splash{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px}.logo{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1}.logo i{font-style:normal;color:var(--ac)}
+.ov{position:fixed;inset:0;z-index:20;background:rgba(2,4,9,.6);display:flex;align-items:flex-end;justify-content:center}
+.sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:rgba(20,27,42,.96);border:1px solid var(--line);border-bottom:0;border-radius:30px 30px 0 0;padding:14px 18px calc(var(--sb) + 18px);animation:up .28s cubic-bezier(.2,.9,.3,1)}
+@keyframes up{from{transform:translateY(40px);opacity:.4}}
+.sheet .hd{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:6px}
+.txt{white-space:pre-wrap;overflow-wrap:anywhere;background:rgba(0,0,0,.28);border-radius:16px;padding:12px 14px;margin-top:10px;font-size:15px}
+.key{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}.acts .btn{padding:0 10px}
+.linkb{border:0;background:none;color:var(--ac2);min-height:44px;cursor:pointer;padding:0 4px}
+.hr{border-top:1px solid var(--line);padding:6px 0;margin:0}
+#toast{position:fixed;left:50%;bottom:calc(var(--sb) + 92px);transform:translateX(-50%);z-index:30;background:#1d2840;border:1px solid var(--line);border-radius:20px;padding:10px 16px;font-size:14px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app"><div class="splash"><div class="logo">Рекрут<i>.</i></div></div></div>
+<div id="ovl"></div><div id="toast" role="status"></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script>
+{
+// Publishable key публічний: дані захищає RLS, кожен бачить лише свої записи.
+const CFG = { url:'https://ljnnatqrrtlrejrlwtsw.supabase.co', key:'sb_publishable_8jcfkXyhZZLoM7jTTmdxmg_rJbCe12Y' };
+const I = {
+  home:'<svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>',
+  photo:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></svg>',
+  note:'<svg viewBox="0 0 24 24"><path d="M5 3h10l4 4v14H5z"/><path d="M9 11h6M9 15h6"/></svg>',
+  cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+  flame:'<svg viewBox="0 0 24 24"><path d="M12 21c-4 0-7-2.8-7-6.6 0-3.3 2.3-5.4 3.6-7.4.4 1.8 1.4 2.9 2.6 3.3C11 7 12.2 4.6 14.4 3c-.3 3 1.3 4.8 2.7 6.6 1.2 1.5 1.9 3 1.9 4.8C19 18.2 16 21 12 21z"/><path d="M12 21c-1.8 0-3-1.3-3-3 0-1.9 1.6-2.9 2.4-4.4.9 1.5 3.6 2.5 3.6 4.6 0 1.6-1.2 2.8-3 2.8z"/></svg>',
+  bell:'<svg viewBox="0 0 24 24"><path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg>',
+  gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+  heart:'<svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9a4.8 4.8 0 0 1 9-3 4.8 4.8 0 0 1 9 3c-2 4.6-9 9-9 9z"/></svg>',
+  left:'<svg viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></svg>',
+  right:'<svg viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></svg>',
+  check:'<svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>',
+  checks:'<svg viewBox="0 0 24 24"><path d="M4 6l2 2 3-3M4 12l2 2 3-3M4 18l2 2 3-3M12 7h8M12 13h8M12 19h8"/></svg>',
+  cart:'<svg viewBox="0 0 24 24"><path d="M3 4h2l2.4 11h10.2L20 8H6.2"/><circle cx="9" cy="19" r="1.6"/><circle cx="17" cy="19" r="1.6"/></svg>',
+  edit:'<svg viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/></svg>'
+};
+I.case = '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="3"/><path d="M9 7V4h6v3M3 13h18"/></svg>';
+I.ppl = '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.700-6 6-6s6 2.500 6 6M16 5a3.500 3.500 0 0 1 0 6.500M18 14.500c2 .8 3 2.800 3 5.500"/></svg>';
+I.coin = '<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M16 12.500h5M3 10h18"/></svg>';
+I.x = '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>';
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = n => String(n).padStart(2,'0');
+const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const localDT = iso => { if (!iso) return ''; const d = new Date(iso); return `${ymd(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+const fDT = iso => new Date(iso).toLocaleString('uk-UA', { day:'numeric', month:'short', hour:'2-digit', minute:'2-digit' });
+const fD = s => { const [y,m,d] = s.split('-').map(Number); return new Date(y,m-1,d).toLocaleDateString('uk-UA', { day:'numeric', month:'short', year:'numeric' }); };
+const money = (n, c = 'PLN') => `${Number(n).toLocaleString('uk-UA', { maximumFractionDigits:2 })} ${c === 'PLN' ? 'zł' : c}`;
+const safeUrl = u => /^https?:\/\//i.test(u || '') ? u : '';
+
+const ST = {
+  vacancies:{ active:['Активна','ok'], paused:['Пауза','warn'], closed:['Закрита',''] },
+  candidates:{ new:['Новий','ac'], contacted:['На зв’язку','ac'], ready:['Готовий','warn'], submitted:['Передано','ac'], hired:['Працює','ok'], rejected:['Відмова','bad'] },
+  publications:{ planned:['Заплановано','warn'], published:['Опубліковано','ok'], skipped:['Пропущено',''] },
+  commissions:{ expected:['Очікується','warn'], paid:['Виплачено','ok'], cancelled:['Скасовано',''] }
+};
+const stOpts = t => Object.entries(ST[t]).map(([k,v]) => [k, v[0]]);
+const vacOpts = () => S.d.vacancies.map(v => [v.id, `${v.title}, ${v.city}`]);
+const agOpts = () => S.d.agencies.map(a => [a.id, a.name]);
+const canOpts = () => S.d.candidates.map(c => [c.id, c.full_name]);
+// [поле, підпис, тип, обов’язкове, варіанти]
+const FORMS = {
+  vacancies:{ one:'вакансія', nw:'Нова вакансія', f:() => [['title','Посада','text',1],['city','Місто','text',1],['agency_id','Агенція','sel',0,agOpts()],[['rate_min','Ставка від, zł/год','num'],['rate_max','Ставка до','num']],['rate_type','Тип ставки','sel',1,[['netto','netto'],['brutto','brutto']]],['schedule','Графік','text'],['housing','Надається житло','chk'],['housing_details','Умови житла','text'],['description','Опис','area'],['status','Статус','sel',1,stOpts('vacancies')]] },
+  candidates:{ nw:'Новий кандидат', f:() => [['full_name','Ім’я та прізвище','text',1],['phone','Телефон','tel'],['messenger','Viber / Telegram / Facebook','text'],['city','Місто','text'],['vacancy_id','Вакансія','sel',0,vacOpts()],['agency_id','Агенція','sel',0,agOpts()],['status','Статус','sel',1,stOpts('candidates')],['consent','Є згода на обробку даних (RODO)','chk'],['notes','Нотатки','area']] },
+  publications:{ nw:'Новий пост', f:() => [['vacancy_id','Вакансія','sel',1,vacOpts()],['group_name','Група Facebook','text',1],['group_url','Посилання на групу','url'],['planned_at','Коли публікувати','dt'],['post_text','Текст','area'],['status','Статус','sel',1,stOpts('publications')]] },
+  commissions:{ nw:'Нова комісія', f:() => [['candidate_id','Кандидат','sel',0,canOpts()],['agency_id','Агенція','sel',0,agOpts()],['amount','Сума, zł','num',1],['status','Статус','sel',1,stOpts('commissions')],[['due_date','Очікую до','date'],['paid_at','Виплачено','date']],['notes','Нотатки','area']] },
+  agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],['contact_person','Контактна особа','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
+};
+const TABLES = Object.keys(FORMS);
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', authMode:'login', authMsg:'', busy:false, q:'', fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[] };
+
+let tt; const toast = (m, ms = 2800) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); };
+function errMsg(e){
+  const m = String(e?.message || e || '');
+  if (/Failed to fetch|NetworkError|Load failed/i.test(m)) return 'Немає з’єднання із сервером. Перевір інтернет.';
+  if (/Invalid login credentials/i.test(m)) return 'Неправильна пошта або пароль.';
+  if (/Email not confirmed/i.test(m)) return 'Пошту ще не підтверджено. Відкрий лист від Supabase.';
+  if (/already registered/i.test(m)) return 'Ця пошта вже зареєстрована. Увійди.';
+  if (/rate limit/i.test(m)) return 'Забагато спроб. Зачекай трохи й повтори.';
+  if (/Password should be/i.test(m)) return 'Пароль закороткий або надто простий.';
+  if (/vacancies_check/.test(m)) return 'Ставка «до» не може бути меншою за «від».';
+  return m || 'Щось пішло не так.';
+}
+const q = async p => { const { data, error } = await p; if (error) throw error; return data; };
+const by = (t, id) => S.d[t].find(x => x.id === id);
+
+// ───── Дані ─────
+async function loadAll(){
+  if (S.demo) return;
+  const r = await Promise.all(TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false }))));
+  TABLES.forEach((t, i) => S.d[t] = r[i]);
+}
+async function save(t, id, o){
+  if (S.demo){ if (id) Object.assign(by(t, id), o); else S.d[t].unshift({ id:'d' + Math.random(), created_at:new Date().toISOString(), ...o }); return; }
+  const r = await q(id ? S.sb.from(t).update(o).eq('id', id).select().single() : S.sb.from(t).insert(o).select().single());
+  if (id) Object.assign(by(t, id), r); else S.d[t].unshift(r);
+}
+async function del(t, id){ if (S.demo) S.d[t] = S.d[t].filter(x => x.id !== id); else { await q(S.sb.from(t).delete().eq('id', id)); await loadAll(); } }
+function demoData(){
+  const now = Date.now(), iso = h => new Date(now + h*36e5).toISOString(), day = n => ymd(new Date(now + n*864e5));
+  S.d = {
+    agencies:[{ id:'a1', name:'Агенція А (приклад)', contact_person:'Контактна особа' },{ id:'a2', name:'Агенція Б (приклад)' }],
+    vacancies:[
+      { id:'v1', title:'Комплектувальник на склад', city:'Лодзь', agency_id:'a1', rate_min:25, rate_max:28.5, rate_type:'netto', schedule:'2 зміни по 8 годин', housing:true, housing_details:'500 zł на місяць', description:'Збирання замовлень зі сканером.', status:'active' },
+      { id:'v2', title:'Працівник виробництва', city:'Познань', agency_id:'a2', rate_min:24, rate_type:'netto', schedule:'3 зміни', housing:false, status:'active' }],
+    candidates:[
+      { id:'c1', full_name:'Кандидат Перший', phone:'+48 000 000 001', city:'Лодзь', vacancy_id:'v1', agency_id:'a1', status:'ready', consent_at:iso(-20) },
+      { id:'c2', full_name:'Кандидатка Друга', city:'Варшава', vacancy_id:'v2', status:'new' },
+      { id:'c3', full_name:'Кандидат Третій', phone:'+48 000 000 003', city:'Познань', vacancy_id:'v2', agency_id:'a2', status:'hired', consent_at:iso(-300) }],
+    publications:[{ id:'p1', vacancy_id:'v1', group_name:'Робота в Лодзі (приклад)', group_url:'https://www.facebook.com/groups/', planned_at:iso(2), status:'planned', post_text:'' }],
+    commissions:[{ id:'m1', candidate_id:'c3', agency_id:'a2', amount:600, currency:'PLN', status:'expected', due_date:day(14) }]
+  };
+  S.d.publications[0].post_text = postText(S.d.vacancies[0]);
+}
+const rate = v => v.rate_min == null && v.rate_max == null ? '' : `${[v.rate_min, v.rate_max].filter(x => x != null).map(x => String(+x).replace('.', ',')).join('–')} zł/год ${v.rate_type}`;
+function postText(v){
+  return [`📍 ${v.city} | ${v.title}`, '', rate(v) && `💰 ${rate(v)}`, v.schedule && `🕒 ${v.schedule}`, v.housing && `🏠 Житло${v.housing_details ? ': ' + v.housing_details : ' надається'}`, v.description && `\n${v.description}`, '\n✉️ Пиши в особисті повідомлення.'].filter(x => x || x === '').join('\n');
+}
+
+// ───── Екрани ─────
+const badge = (t, s) => { const x = ST[t][s] || [s,'']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; };
+const card = (t, x, title, meta) => `<button class="card" data-act="open" data-t="${t}" data-id="${esc(x.id)}"><div class="row sp"><h3>${esc(title)}</h3>${ST[t] ? badge(t, x.status) : ''}</div>${meta.filter(Boolean).map(m => `<div class="meta">${esc(m)}</div>`).join('')}</button>`;
+const CARD = {
+  vacancies:v => card('vacancies', v, v.title, [[v.city, rate(v)].filter(Boolean).join(' · '), [v.housing && 'з житлом', by('agencies', v.agency_id)?.name, `кандидатів: ${S.d.candidates.filter(c => c.vacancy_id === v.id).length}`].filter(Boolean).join(' · ')]),
+  candidates:c => card('candidates', c, c.full_name, [[c.city, c.phone].filter(Boolean).join(' · '), by('vacancies', c.vacancy_id)?.title, !c.consent_at && '⚠️ Немає згоди RODO']),
+  publications:p => card('publications', p, p.group_name, [by('vacancies', p.vacancy_id)?.title, p.published_at ? 'Опубліковано ' + fDT(p.published_at) : p.planned_at ? fDT(p.planned_at) + (p.status === 'planned' && new Date(p.planned_at) < new Date() ? ' · час минув' : '') : 'Без дати']),
+  commissions:m => card('commissions', m, money(m.amount, m.currency), [[by('candidates', m.candidate_id)?.full_name, by('agencies', m.agency_id)?.name].filter(Boolean).join(' → '), m.status === 'paid' ? m.paid_at && 'Виплачено ' + fD(m.paid_at) : m.due_date && 'До ' + fD(m.due_date)]),
+  agencies:a => card('agencies', a, a.name, [[a.contact_person, a.phone].filter(Boolean).join(' · ')])
+};
+const byPlan = (a, b) => (a.planned_at || '9') < (b.planned_at || '9') ? -1 : 1;
+function items(t){
+  let l = S.d[t].filter(x => !S.fil[t] || x.status === S.fil[t]);
+  if (t === 'candidates' && S.q){ const s = S.q.toLowerCase(); l = l.filter(c => [c.full_name, c.phone, c.city, c.messenger].join(' ').toLowerCase().includes(s)); }
+  if (t === 'publications') l = [...l].sort(byPlan);
+  return l.length ? l.map(CARD[t]).join('') : `<div class="card empty">${S.d[t].length ? 'За цим фільтром нічого немає.' : 'Поки порожньо. Натисни «Додати».'}</div>`;
+}
+function viewList(t){
+  const n = k => S.d[t].filter(x => !k || x.status === k).length;
+  return `${t === 'candidates' ? `<input id="srch" type="search" placeholder="Пошук: ім’я, телефон, місто" aria-label="Пошук кандидатів" value="${esc(S.q)}" style="margin-bottom:12px">` : ''}
+  <div class="chips">${[['','Усі'], ...stOpts(t)].map(([k, l]) => `<button class="chip ${S.fil[t] === k ? 'on' : ''}" data-act="fil" data-t="${t}" data-id="${k}">${l} ${n(k)}</button>`).join('')}</div>
+  <div class="list" id="list">${items(t)}</div>`;
+}
+function viewHome(){
+  const D = S.d, exp = D.commissions.filter(m => m.status === 'expected').reduce((a, m) => a + +m.amount, 0), mon = ymd(new Date()).slice(0, 7);
+  const paid = D.commissions.filter(m => m.status === 'paid' && (m.paid_at || '').startsWith(mon)).reduce((a, m) => a + +m.amount, 0);
+  const ready = D.candidates.filter(c => c.status === 'ready'), fresh = D.candidates.filter(c => c.status === 'new'), pl = D.publications.filter(p => p.status === 'planned').sort(byPlan).slice(0, 3);
+  const st = (n, l, tab, f) => `<button class="card" data-act="go" data-id="${tab}" data-f="${f}"><b>${n}</b><span class="mute small">${l}</span></button>`;
+  const sec = (h, l, t) => l.length ? `<h3 class="sec">${h}</h3><div class="list">${l.map(CARD[t]).join('')}</div>` : '';
+  const none = !D.vacancies.length && !D.candidates.length;
+  return `<div class="stats">${st(D.vacancies.filter(v => v.status === 'active').length, 'Активні вакансії', 'vacancies', 'active')}${st(fresh.length, 'Нові кандидати', 'candidates', 'new')}${st(money(exp), 'Очікувані комісії', 'commissions', 'expected')}${st(money(paid), 'Виплачено цього місяця', 'commissions', 'paid')}</div>
+  ${none ? `<div class="card" style="margin-top:16px"><h3>З чого почати</h3><p class="meta">Додай агенцію, потім першу вакансію. Текст поста застосунок складе з неї сам.</p><button class="btn w" data-act="add" data-t="agencies">Додати агенцію</button><button class="btn ghost w" data-act="add" data-t="vacancies">Додати вакансію</button></div>` : ''}
+  ${sec('Передати в агенцію', ready, 'candidates')}${sec('Зв’язатися', fresh.slice(0, 5), 'candidates')}${sec('Найближчі пости', pl, 'publications')}`;
+}
+const TABS = [['home','Огляд',I.home],['vacancies','Вакансії',I.case],['candidates','Кандидати',I.ppl],['publications','Пости',I.note],['commissions','Комісії',I.coin]];
+function viewAuth(){
+  const reg = S.authMode === 'register';
+  return `<div class="wrap"><div style="text-align:center;margin:36px 0 24px"><div class="logo">Рекрут<i>.</i></div><p class="mute" style="margin-top:8px">Вакансії, кандидати, комісії</p></div>
+  <div class="seg"><button data-act="auth" data-id="login" class="${reg ? '' : 'on'}">Вхід</button><button data-act="auth" data-id="register" class="${reg ? 'on' : ''}">Реєстрація</button></div>
+  ${S.authMsg ? `<div class="banner info">${esc(S.authMsg)}</div>` : ''}
+  <form class="card" data-form="auth"><label class="f" for="ae">Пошта</label><input id="ae" name="email" type="email" required autocomplete="email">
+  <label class="f" for="ap">Пароль</label><input id="ap" name="password" type="password" minlength="8" required autocomplete="${reg ? 'new-password' : 'current-password'}">
+  <button class="btn w" style="margin-top:16px">${reg ? 'Зареєструватися' : 'Увійти'}</button></form>
+  <button class="btn ghost w" data-act="demo">Подивитися з прикладами</button></div>`;
+}
+function render(){
+  let h;
+  if (S.loading) h = `<div class="splash"><div><div class="logo">Рекрут<i>.</i></div><p class="mute">Завантаження…</p></div></div>`;
+  else if (S.err) h = `<div class="wrap"><div class="banner">${esc(S.err)}</div><button class="btn w" data-act="retry">Спробувати ще раз</button></div>`;
+  else if (!S.user && !S.demo) h = viewAuth();
+  else { const t = TABS.find(x => x[0] === S.tab), home = S.tab === 'home';
+    h = `<div class="wrap"><div class="top"><h1>${home ? 'Рекрут<span style="color:var(--ac)">.</span>' : t[1]}</h1>${home ? `<button class="icon gb" data-act="settings" aria-label="Налаштування">${I.gear}</button>` : `<button class="btn" data-act="add" data-t="${S.tab}">${I.plus}Додати</button>`}</div>
+    ${S.demo ? `<div class="banner">Це приклади, нічого не зберігається. <button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}<main>${home ? viewHome() : viewList(S.tab)}</main></div>
+    <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}<span>${x[1]}</span></button>`).join('')}</nav>`; }
+  $('#app').innerHTML = h;
+}
+
+// ───── Аркуші ─────
+function sheet(title, html){ $('#ovl').innerHTML = `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="hd"><h2>${esc(title)}</h2><button class="icon gb" data-act="close" aria-label="Закрити">${I.x}</button></div>${html}</div></div>`; }
+const close = () => { $('#ovl').innerHTML = ''; };
+function field(f, x){
+  if (Array.isArray(f[0])) return `<div class="two">${f.map(y => `<div>${field(y, x)}</div>`).join('')}</div>`;
+  const [k, l, ty, rq, op] = f, v = k === 'consent' ? !!x.consent_at : x[k], id = 'f_' + k, r = rq ? 'required' : '';
+  if (ty === 'chk') return `<label class="c"><input type="checkbox" name="${k}" ${v ? 'checked' : ''}>${l}</label>`;
+  const lab = `<label class="f" for="${id}">${l}${rq ? '' : ''}</label>`;
+  if (ty === 'sel') return `${lab}<select id="${id}" name="${k}" ${r}>${rq && x[k] ? '' : `<option value="">${rq ? 'Обери' : 'Не вказано'}</option>`}${op.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
+  if (ty === 'area') return `${lab}<textarea id="${id}" name="${k}" maxlength="5000">${esc(v)}</textarea>${k === 'post_text' ? '<button type="button" class="linkb" data-act="gen">Скласти текст із вакансії</button>' : ''}`;
+  const a = ty === 'num' ? 'type="number" min="0" step="0.01" inputmode="decimal"' : ty === 'dt' ? 'type="datetime-local"' : `type="${ty}" maxlength="500"`;
+  return `${lab}<input id="${id}" name="${k}" ${a} ${r} value="${esc(ty === 'dt' ? localDT(v) : v)}">`;
+}
+const DEF = { vacancies:{ status:'active', rate_type:'netto' }, candidates:{ status:'new' }, publications:{ status:'planned' }, commissions:{ status:'expected' }, agencies:{} };
+function editSheet(t, id, pre = {}){
+  if (t === 'publications' && !S.d.vacancies.length) return toast('Спершу додай вакансію.');
+  const x = id ? by(t, id) : { ...DEF[t], ...pre };
+  sheet(id ? 'Редагувати' : FORMS[t].nw, `<form data-form="save" data-t="${t}" data-id="${esc(id || '')}">${FORMS[t].f().map(f => field(f, x)).join('')}<button class="btn w" style="margin-top:18px">Зберегти</button></form>`);
+}
+function openSheet(t, id){
+  const x = by(t, id); if (!x) return;
+  const A = (a, l, c = 'ghost', extra = '') => `<button class="btn ${c}" data-act="${a}" data-t="${t}" data-id="${esc(id)}" ${extra}>${l}</button>`;
+  const L = (k, v) => v ? `<p class="hr"><span class="mute small">${k}</span><br>${esc(v)}</p>` : '';
+  const ag = by('agencies', x.agency_id)?.name; let title, b = '', a = '';
+  if (t === 'vacancies'){ title = x.title; b = L('Місто', x.city) + L('Ставка', rate(x)) + L('Графік', x.schedule) + L('Житло', x.housing ? x.housing_details || 'Надається' : 'Немає') + L('Агенція', ag) + L('Опис', x.description); a = A('mkpost', 'Створити пост', '') + A('mkcand', 'Додати кандидата'); }
+  if (t === 'candidates'){ title = x.full_name; b = L('Телефон', x.phone) + L('Месенджер', x.messenger) + L('Місто', x.city) + L('Вакансія', by('vacancies', x.vacancy_id)?.title) + L('Агенція', ag) + L('Згода RODO', x.consent_at ? 'Отримано ' + fDT(x.consent_at) : 'Немає') + L('Передано', x.submitted_at && fDT(x.submitted_at)) + L('Нотатки', x.notes);
+    const tel = (x.phone || '').replace(/[^\d+]/g, ''); a = (tel ? `<a class="btn" href="tel:${tel}">Подзвонити</a>` : '') + A('mkcom', 'Додати комісію'); }
+  if (t === 'publications'){ title = x.group_name; const u = safeUrl(x.group_url); b = L('Вакансія', by('vacancies', x.vacancy_id)?.title) + L('Заплановано', x.planned_at && fDT(x.planned_at)) + L('Опубліковано', x.published_at && fDT(x.published_at)) + (x.post_text ? `<div class="txt">${esc(x.post_text)}</div>` : ''); a = (x.post_text ? A('cpost', 'Скопіювати', '') : '') + (u ? `<a class="btn ghost" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Відкрити групу</a>` : ''); }
+  if (t === 'commissions'){ title = money(x.amount, x.currency); b = L('Кандидат', by('candidates', x.candidate_id)?.full_name) + L('Агенція', ag) + L('Очікую до', x.due_date && fD(x.due_date)) + L('Виплачено', x.paid_at && fD(x.paid_at)) + L('Нотатки', x.notes); }
+  if (t === 'agencies'){ title = x.name; b = L('Контактна особа', x.contact_person) + L('Телефон', x.phone) + L('Email', x.email) + L('Нотатки', x.notes); }
+  const st = ST[t] ? `<div class="chips" style="margin:10px -18px 6px">${stOpts(t).map(([k, l]) => `<button class="chip ${x.status === k ? 'on' : ''}" aria-pressed="${x.status === k}" data-act="st" data-t="${t}" data-id="${esc(id)}" data-v="${k}">${l}</button>`).join('')}</div>` : '';
+  sheet(title, `${st}${b}${a ? `<div class="acts">${a}</div>` : ''}<div class="acts">${A('edit', 'Редагувати')}${A('del', 'Видалити', 'danger')}</div>`);
+}
+const stamp = (t, o, old) => {
+  if (o.status === old?.status) return o;
+  if (t === 'candidates' && o.status === 'submitted') o.submitted_at = new Date().toISOString();
+  if (t === 'publications') o.published_at = o.status === 'published' ? new Date().toISOString() : null;
+  if (t === 'commissions'){ if (o.status === 'paid') o.paid_at = o.paid_at || ymd(new Date()); else o.paid_at = null; }
+  return o;
+};
+const copy = async s => { try { await navigator.clipboard.writeText(s); toast('Скопійовано'); } catch(e){ toast('Не вдалося скопіювати. Виділи текст вручну.'); } };
+function settings(){
+  const k = S.keys;
+  sheet('Налаштування', `<h3 class="sec">Агенції</h3><div class="list">${S.d.agencies.map(CARD.agencies).join('')}</div><button class="btn ghost w" data-act="add" data-t="agencies">Додати агенцію</button>
+  <h3 class="sec">Muse</h3><p class="small mute">Muse бачить вакансії, пости, комісії та кандидатів без прізвищ, контактів і нотаток. Видаляти він нічого не може.</p>
+  ${k.map(x => `<div class="row sp" style="margin-top:8px"><span>${esc(x.name)} · <code>${esc(x.prefix)}…</code><br><small class="mute">${x.last_used_at ? 'використано ' + fDT(x.last_used_at) : 'ще не використовувався'}</small></span><button class="linkb" data-act="revoke" data-id="${esc(x.id)}">Відкликати</button></div>`).join('')}
+  ${S.demo ? '<p class="small" style="margin-top:8px">Ключ можна створити після входу.</p>' : '<button class="btn ghost w" data-act="newkey">Створити ключ для Muse</button>'}
+  ${S.demo ? '' : `<h3 class="sec">Акаунт</h3><p class="small mute">${esc(S.user?.email)}</p><button class="btn ghost w" data-act="out">Вийти</button>`}`);
+}
+const loadKeys = async () => { S.keys = S.demo ? [] : await q(S.sb.from('api_keys').select('id,name,prefix,created_at,last_used_at').order('created_at')); };
+const hex = b => [...new Uint8Array(b)].map(x => pad(x.toString(16))).join('');
+
+const ACT = {
+  auth:b => { S.authMode = b.dataset.id; S.authMsg = ''; render(); },
+  demo:() => { S.demo = true; S.tab = 'home'; demoData(); render(); },
+  exitDemo:() => { S.demo = false; S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  retry:() => boot(),
+  go:b => { S.tab = b.dataset.id; if (b.dataset.f) S.fil[S.tab] = b.dataset.f; render(); scrollTo(0, 0); },
+  fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
+  add:b => editSheet(b.dataset.t), edit:b => editSheet(b.dataset.t, b.dataset.id), open:b => openSheet(b.dataset.t, b.dataset.id), close,
+  st:async b => { const { t, id, v } = b.dataset, x = by(t, id); if (x.status === v) return; await save(t, id, stamp(t, { status:v }, x)); render(); openSheet(t, id); toast('Статус змінено'); },
+  del:b => { const { t, id } = b.dataset, posts = t === 'vacancies' ? S.d.publications.filter(p => p.vacancy_id === id).length : 0;
+    sheet('Видалити назавжди?', `<p class="mute">Відновити запис не вийде.${posts ? ` Разом із вакансією зникнуть її пости: ${posts}.` : ''}</p><div class="acts"><button class="btn ghost" data-act="open" data-t="${t}" data-id="${esc(id)}">Скасувати</button><button class="btn danger" data-act="delOk" data-t="${t}" data-id="${esc(id)}">Видалити</button></div>`); },
+  delOk:async b => { await del(b.dataset.t, b.dataset.id); close(); render(); toast('Видалено'); },
+  gen:b => { const f = b.closest('form'), v = by('vacancies', f.vacancy_id.value); if (!v) return toast('Спершу обери вакансію.'); f.post_text.value = postText(v); },
+  mkpost:b => editSheet('publications', null, { vacancy_id:b.dataset.id, post_text:postText(by('vacancies', b.dataset.id)) }),
+  mkcand:b => editSheet('candidates', null, { vacancy_id:b.dataset.id, agency_id:by('vacancies', b.dataset.id).agency_id }),
+  mkcom:b => editSheet('commissions', null, { candidate_id:b.dataset.id, agency_id:by('candidates', b.dataset.id).agency_id }),
+  cpost:b => copy(by('publications', b.dataset.id).post_text),
+  copyEl:b => copy($(b.dataset.id).textContent),
+  settings:async () => { await loadKeys(); settings(); },
+  newkey:async () => {
+    const key = 'rk_' + hex(crypto.getRandomValues(new Uint8Array(24))), h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
+    await q(S.sb.from('api_keys').insert({ name:'Muse', prefix:key.slice(0, 9), key_hash:h }));
+    const doc = new URL('muse.md', location.href.split(/[?#]/)[0]).href;
+    sheet('Ключ для Muse', `<div class="banner">Скопіюй зараз. Повністю ключ більше не покажеться.</div><div class="txt key" id="kv">${key}</div><button class="btn w" data-act="copyEl" data-id="#kv">Скопіювати ключ</button>
+    <h3 class="sec">Як підключити</h3><ol class="small" style="padding-left:18px;margin:0"><li>У Muse відкрий налаштування конекторів і додай свій.</li><li>Збережи ключ як облікові дані з назвою <b>REKRUT_API_KEY</b>.</li><li>Надішли Muse це повідомлення:</li></ol>
+    <div class="txt" id="km">Підключи мій застосунок «Рекрут». Прочитай інструкцію: ${esc(doc)} і використовуй ключ з облікових даних REKRUT_API_KEY як Bearer token.</div><button class="btn ghost w" data-act="copyEl" data-id="#km">Скопіювати повідомлення</button><p class="small mute" style="margin-top:12px">Не надсилай ключ у чатах. Якщо він десь засвітився, відклич його й створи новий.</p>`);
+  },
+  revoke:b => sheet('Відкликати ключ?', `<p class="mute">Muse одразу втратить доступ.</p><div class="acts"><button class="btn ghost" data-act="settings">Скасувати</button><button class="btn danger" data-act="revokeOk" data-id="${esc(b.dataset.id)}">Відкликати</button></div>`),
+  revokeOk:async b => { await q(S.sb.from('api_keys').delete().eq('id', b.dataset.id)); await loadKeys(); settings(); toast('Ключ відкликано'); },
+  out:async () => { await S.sb.auth.signOut(); close(); }
+};
+const FORM = {
+  auth:async d => {
+    if (S.authMode === 'register'){
+      const r = await q(S.sb.auth.signUp({ email:d.email.trim(), password:d.password, options:{ emailRedirectTo:location.origin + location.pathname } }));
+      if (!r.session){ S.authMode = 'login'; S.authMsg = `Лист надіслано на ${d.email.trim()}. Підтвердь пошту й увійди.`; render(); }
+    } else await q(S.sb.auth.signInWithPassword({ email:d.email.trim(), password:d.password }));
+  },
+  save:async (d, f) => {
+    const { t, id } = f.dataset, old = id ? by(t, id) : null, o = {};
+    for (const [k,, ty] of FORMS[t].f().flatMap(x => Array.isArray(x[0]) ? x : [x])){
+      const v = d[k];
+      if (k === 'consent') o.consent_at = v ? old?.consent_at || new Date().toISOString() : null;
+      else if (ty === 'chk') o[k] = !!v;
+      else if (!v || !v.trim()) o[k] = null;
+      else o[k] = ty === 'num' ? Number(v) : ty === 'dt' ? new Date(v).toISOString() : v.trim();
+    }
+    const miss = FORMS[t].f().flat(0).find(x => x[3] === 1 && o[x[0]] == null); if (miss) return toast(`Заповни поле «${miss[1]}».`);
+    if (o.rate_min != null && o.rate_max != null && o.rate_max < o.rate_min) return toast('Ставка «до» не може бути меншою за «від».');
+    if (o.group_url && !safeUrl(o.group_url)) return toast('Посилання має починатися з https://');
+    await save(t, id, stamp(t, o, old)); close(); render(); toast('Збережено');
+  }
+};
+document.addEventListener('click', async e => {
+  if (e.target.classList.contains('ov') && !$('#ovl form')) return close();
+  const b = e.target.closest('[data-act]'); if (!b || S.busy) return;
+  S.busy = true; try { await ACT[b.dataset.act](b); } catch(x){ console.error(x); toast(errMsg(x), 4500); } S.busy = false;
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault(); if (S.busy) return; const f = e.target, btn = f.querySelector('.btn'); S.busy = true; btn.disabled = true;
+  try { await FORM[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch(x){ console.error(x); toast(errMsg(x), 4500); }
+  S.busy = false; btn.disabled = false;
+});
+document.addEventListener('input', e => { if (e.target.id === 'srch'){ S.q = e.target.value; $('#list').innerHTML = items('candidates'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
+// Muse може щось додати, поки застосунок згорнуто
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || $('#ovl').innerHTML) return; try { await loadAll(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
+
+async function enter(){
+  S.loading = true; S.err = ''; render();
+  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; } } catch(e){ console.error(e); S.err = errMsg(e); }
+  S.loading = false; render();
+}
+async function boot(){
+  if (!window.supabase){ S.loading = false; S.err = 'Не вдалося завантажити бібліотеку. Перевір інтернет.'; render(); return; }
+  if (!S.sb){
+    S.sb = window.supabase.createClient(CFG.url, CFG.key);
+    S.sb.auth.onAuthStateChange((ev, s) => { const u = s?.user || null, ch = u?.id !== S.user?.id; S.user = u; if (ch && ev !== 'INITIAL_SESSION') setTimeout(enter, 0); });
+  }
+  try { const { data } = await S.sb.auth.getSession(); S.user = data.session?.user || null; } catch(e){ console.error(e); }
+  await enter();
+}
+boot();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+}
+</script>
+</body>
+</html>

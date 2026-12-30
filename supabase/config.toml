@@ -1,0 +1,4 @@
+project_id = "ljnnatqrrtlrejrlwtsw"
+
+[functions.muse-api]
+verify_jwt = false

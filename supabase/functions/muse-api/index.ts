@@ -1,0 +1,111 @@
+// «Рекрут» — API для Muse. Авторизація: Authorization: Bearer rk_…
+// Телефони, месенджери, прізвища й нотатки кандидатів назовні не віддаються (RODO).
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+const json = (b: unknown, s = 200) => new Response(JSON.stringify(b, null, 1), { status: s, headers: { "Content-Type": "application/json; charset=utf-8" } });
+class Bad extends Error { constructor(public status: number, m: string) { super(m); } }
+// deno-lint-ignore no-explicit-any
+type Row = Record<string, any>;
+const must = (r: { data: unknown; error: { message: string; code?: string } | null }) => {
+  if (r.error) {
+    const c = r.error.code || "";
+    if (c === "23503") throw new Bad(400, "Вакансію, агенцію або кандидата з таким id не знайдено");
+    if (c.startsWith("22") || c.startsWith("23")) throw new Bad(400, "Неправильні дані: " + r.error.message);
+    throw r.error;
+  }
+  return r.data;
+};
+async function sha256(s: string) {
+  const b = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
+  return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
+}
+
+type F = "text" | "long" | "num" | "bool" | "id" | "time" | string[];
+const T: Record<string, { out: string; order: string; fields: Record<string, F>; req: string[]; write: string[] }> = {
+  agencies: { out: "id,name", order: "name", fields: { name: "text" }, req: ["name"], write: ["POST"] },
+  vacancies: {
+    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,housing,housing_details,description,status,created_at", order: "created_at",
+    fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", housing: "bool", housing_details: "text", description: "long", status: ["active", "paused", "closed"] },
+    req: ["title", "city"], write: ["POST", "PATCH"] },
+  candidates: {
+    out: "id,full_name,city,status,vacancy_id,agency_id,phone,consent_at,created_at", order: "created_at",
+    fields: { full_name: "text", phone: "text", messenger: "text", city: "text", vacancy_id: "id", agency_id: "id", status: ["new", "contacted", "ready", "submitted", "hired", "rejected"], notes: "long" },
+    req: ["full_name"], write: ["POST", "PATCH"] },
+  publications: {
+    out: "id,vacancy_id,group_name,group_url,post_text,status,planned_at,published_at", order: "planned_at",
+    fields: { vacancy_id: "id", group_name: "text", group_url: "text", post_text: "long", planned_at: "time" },
+    req: ["vacancy_id", "group_name"], write: ["POST", "PATCH"] },
+  commissions: { out: "id,candidate_id,agency_id,amount,currency,status,due_date,paid_at", order: "created_at", fields: {}, req: [], write: [] },
+};
+const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+function clean(t: string, body: Row, create: boolean): Row {
+  const d = T[t], o: Row = {};
+  for (const [k, f] of Object.entries(d.fields)) {
+    if (!(k in body)) continue;
+    const v = body[k];
+    if (v === null || v === "") { if (d.req.includes(k) || Array.isArray(f) || f === "bool") throw new Bad(400, k + " не може бути порожнім"); o[k] = null; continue; }
+    if (Array.isArray(f)) { if (!f.includes(v)) throw new Bad(400, `${k}: ${f.join(" | ")}`); o[k] = v; }
+    else if (f === "num") { const n = Number(v); if (!isFinite(n) || n < 0) throw new Bad(400, k + " має бути числом"); o[k] = n; }
+    else if (f === "bool") { if (typeof v !== "boolean") throw new Bad(400, k + ": true | false"); o[k] = v; }
+    else if (f === "id") { if (!UUID.test(String(v))) throw new Bad(400, k + " має бути id"); o[k] = v; }
+    else if (f === "time") { const n = Date.parse(String(v)); if (isNaN(n)) throw new Bad(400, k + " має бути ISO 8601, напр. 2027-01-05T18:00:00+01:00"); o[k] = new Date(n).toISOString(); }
+    else { const s = String(v).trim().slice(0, f === "long" ? 5000 : 200); if (k === "group_url" && !/^https?:\/\//i.test(s)) throw new Bad(400, "group_url має починатися з https://"); if (!s && d.req.includes(k)) throw new Bad(400, k + " обов’язковий"); o[k] = s; }
+  }
+  if (create) for (const k of d.req) if (!o[k]) throw new Bad(400, k + " обов’язковий");
+  if (!Object.keys(o).length) throw new Bad(400, "Немає полів для запису. Доступні: " + Object.keys(d.fields).join(", "));
+  return o;
+}
+const view = (t: string, r: Row): Row => {
+  if (t !== "candidates") return r;
+  const { full_name, phone, consent_at, ...x } = r;
+  return { ...x, first_name: String(full_name).trim().split(/\s+/)[0], has_phone: !!phone, has_consent: !!consent_at };
+};
+
+Deno.serve(async (req) => {
+  try {
+    const url = new URL(req.url), m = req.method;
+    const seg = url.pathname.replace(/^.*?\/muse-api/, "").split("/").filter(Boolean);
+    const tok = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "").trim();
+    if (!/^rk_[0-9a-f]{48}$/.test(tok)) throw new Bad(401, "Потрібен ключ: Authorization: Bearer rk_…");
+    const key = must(await sb.from("api_keys").select("id,owner_id").eq("key_hash", await sha256(tok)).maybeSingle()) as Row | null;
+    if (!key) throw new Bad(401, "Ключ недійсний або відкликаний");
+    const U = key.owner_id as string;
+    await sb.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
+
+    if (!seg.length) {
+      if (m !== "GET") throw new Bad(405, "Метод не підтримується");
+      const n = async (t: string, col: string, vals: string[]) => { const r = await sb.from(t).select("id", { count: "exact", head: true }).eq("owner_id", U).in(col, vals); if (r.error) throw r.error; return r.count; };
+      return json({ app: "Рекрут", active_vacancies: await n("vacancies", "status", ["active"]), candidates_in_work: await n("candidates", "status", ["new", "contacted", "ready"]), planned_posts: await n("publications", "status", ["planned"]),
+        endpoints: Object.entries(T).map(([t, d]) => ({ path: "/" + t, methods: ["GET", ...d.write], fields: d.fields, required: d.req })) });
+    }
+    const t = seg[0], d = Object.hasOwn(T, t) ? T[t] : null;
+    if (!d || seg.length > 2) throw new Bad(404, "Невідомий шлях. GET / — список можливостей");
+    const id = seg[1];
+    if (id && !UUID.test(id)) throw new Bad(404, "Запис не знайдено");
+    if (m === "GET") {
+      if (id) {
+        const r = must(await sb.from(t).select(d.out).eq("owner_id", U).eq("id", id).maybeSingle()) as Row | null;
+        if (!r) throw new Bad(404, "Запис не знайдено");
+        return json(view(t, r));
+      }
+      let q = sb.from(t).select(d.out).eq("owner_id", U).order(d.order, { ascending: d.order !== "created_at" }).limit(200);
+      const st = url.searchParams.get("status");
+      if (st && t !== "agencies") q = q.eq("status", st);
+      return json((must(await q) as Row[]).map(r => view(t, r)));
+    }
+    if (!d.write.includes(m) || (m === "POST") === !!id) throw new Bad(405, "Метод не підтримується");
+    const body = await req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Bad(400, "Тіло має бути JSON-об’єктом");
+    const o = clean(t, body, m === "POST");
+    if (t === "candidates" && o.status === "submitted") o.submitted_at = new Date().toISOString();
+    if (m === "POST") return json(view(t, must(await sb.from(t).insert({ ...o, owner_id: U }).select(d.out).single()) as Row), 201);
+    const r = must(await sb.from(t).update(o).eq("owner_id", U).eq("id", id).select(d.out).maybeSingle()) as Row | null;
+    if (!r) throw new Bad(404, "Запис не знайдено");
+    return json(view(t, r));
+  } catch (e) {
+    if (e instanceof Bad) return json({ error: e.message }, e.status);
+    console.error(e);
+    return json({ error: "Помилка сервера" }, 500);
+  }
+});
