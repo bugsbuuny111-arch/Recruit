@@ -22,10 +22,11 @@ async function sha256(s: string) {
 }
 
 type F = "text" | "long" | "num" | "bool" | "id" | "time" | string[];
+const SHARED = ["agencies", "vacancies"]; // спільні з командою
 const T: Record<string, { out: string; order: string; fields: Record<string, F>; req: string[]; write: string[] }> = {
-  agencies: { out: "id,name", order: "name", fields: { name: "text" }, req: ["name"], write: ["POST"] },
+  agencies: { out: "id,name,owner_id", order: "name", fields: { name: "text" }, req: ["name"], write: ["POST"] },
   vacancies: {
-    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,housing,housing_details,description,status,created_at", order: "created_at",
+    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,housing,housing_details,description,status,created_at,owner_id", order: "created_at",
     fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", housing: "bool", housing_details: "text", description: "long", status: ["active", "paused", "closed"] },
     req: ["title", "city"], write: ["POST", "PATCH"] },
   candidates: {
@@ -56,7 +57,8 @@ function clean(t: string, body: Row, create: boolean): Row {
   if (!Object.keys(o).length) throw new Bad(400, "Немає полів для запису. Доступні: " + Object.keys(d.fields).join(", "));
   return o;
 }
-const view = (t: string, r: Row): Row => {
+const view = (t: string, r: Row, U: string): Row => {
+  if (SHARED.includes(t)) { const { owner_id, ...x } = r; return { ...x, mine: owner_id === U }; }
   if (t !== "candidates") return r;
   const { full_name, phone, consent_at, ...x } = r;
   return { ...x, first_name: String(full_name).trim().split(/\s+/)[0], has_phone: !!phone, has_consent: !!consent_at };
@@ -73,9 +75,13 @@ Deno.serve(async (req) => {
     const U = key.owner_id as string;
     await sb.from("api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
 
+    const me = must(await sb.from("team_members").select("team_id").eq("user_id", U).maybeSingle()) as Row | null;
+    const team = me ? (must(await sb.from("team_members").select("user_id").eq("team_id", me.team_id)) as Row[]).map(x => x.user_id as string) : [U];
+    const own = (t: string) => SHARED.includes(t) ? team : [U];
+
     if (!seg.length) {
       if (m !== "GET") throw new Bad(405, "Метод не підтримується");
-      const n = async (t: string, col: string, vals: string[]) => { const r = await sb.from(t).select("id", { count: "exact", head: true }).eq("owner_id", U).in(col, vals); if (r.error) throw r.error; return r.count; };
+      const n = async (t: string, col: string, vals: string[]) => { const r = await sb.from(t).select("id", { count: "exact", head: true }).in("owner_id", own(t)).in(col, vals); if (r.error) throw r.error; return r.count; };
       return json({ app: "Рекрут", active_vacancies: await n("vacancies", "status", ["active"]), candidates_in_work: await n("candidates", "status", ["new", "contacted", "ready"]), planned_posts: await n("publications", "status", ["planned"]),
         endpoints: Object.entries(T).map(([t, d]) => ({ path: "/" + t, methods: ["GET", ...d.write], fields: d.fields, required: d.req })) });
     }
@@ -85,24 +91,24 @@ Deno.serve(async (req) => {
     if (id && !UUID.test(id)) throw new Bad(404, "Запис не знайдено");
     if (m === "GET") {
       if (id) {
-        const r = must(await sb.from(t).select(d.out).eq("owner_id", U).eq("id", id).maybeSingle()) as Row | null;
+        const r = must(await sb.from(t).select(d.out).in("owner_id", own(t)).eq("id", id).maybeSingle()) as Row | null;
         if (!r) throw new Bad(404, "Запис не знайдено");
-        return json(view(t, r));
+        return json(view(t, r, U));
       }
-      let q = sb.from(t).select(d.out).eq("owner_id", U).order(d.order, { ascending: d.order !== "created_at" }).limit(200);
+      let q = sb.from(t).select(d.out).in("owner_id", own(t)).order(d.order, { ascending: d.order !== "created_at" }).limit(200);
       const st = url.searchParams.get("status");
       if (st && t !== "agencies") q = q.eq("status", st);
-      return json((must(await q) as Row[]).map(r => view(t, r)));
+      return json((must(await q) as Row[]).map(r => view(t, r, U)));
     }
     if (!d.write.includes(m) || (m === "POST") === !!id) throw new Bad(405, "Метод не підтримується");
     const body = await req.json().catch(() => null);
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Bad(400, "Тіло має бути JSON-об’єктом");
     const o = clean(t, body, m === "POST");
     if (t === "candidates" && o.status === "submitted") o.submitted_at = new Date().toISOString();
-    if (m === "POST") return json(view(t, must(await sb.from(t).insert({ ...o, owner_id: U }).select(d.out).single()) as Row), 201);
-    const r = must(await sb.from(t).update(o).eq("owner_id", U).eq("id", id).select(d.out).maybeSingle()) as Row | null;
+    if (m === "POST") return json(view(t, must(await sb.from(t).insert({ ...o, owner_id: U }).select(d.out).single()) as Row, U), 201);
+    const r = must(await sb.from(t).update(o).in("owner_id", own(t)).eq("id", id).select(d.out).maybeSingle()) as Row | null;
     if (!r) throw new Bad(404, "Запис не знайдено");
-    return json(view(t, r));
+    return json(view(t, r, U));
   } catch (e) {
     if (e instanceof Bad) return json({ error: e.message }, e.status);
     console.error(e);

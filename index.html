@@ -133,7 +133,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],['contact_person','Контактна особа','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', authMode:'login', authMsg:'', busy:false, q:'', fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[] };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', authMode:'login', authMsg:'', busy:false, q:'', fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
 
 let tt; const toast = (m, ms = 2800) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); };
 function errMsg(e){
@@ -148,12 +148,15 @@ function errMsg(e){
   return m || 'Щось пішло не так.';
 }
 const q = async p => { const { data, error } = await p; if (error) throw error; return data; };
+const mine = x => S.demo || !x.owner_id || x.owner_id === S.user?.id;
+const who = x => mine(x) ? '' : S.team.find(m => m.user_id === x.owner_id)?.display_name || 'Партнер';
 const by = (t, id) => S.d[t].find(x => x.id === id);
 
 // ───── Дані ─────
 async function loadAll(){
   if (S.demo) return;
-  const r = await Promise.all(TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false }))));
+  const [team, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
+  S.team = team;
   TABLES.forEach((t, i) => S.d[t] = r[i]);
 }
 async function save(t, id, o){
@@ -187,11 +190,11 @@ function postText(v){
 const badge = (t, s) => { const x = ST[t][s] || [s,'']; return `<span class="badge ${x[1]}">${esc(x[0])}</span>`; };
 const card = (t, x, title, meta) => `<button class="card" data-act="open" data-t="${t}" data-id="${esc(x.id)}"><div class="row sp"><h3>${esc(title)}</h3>${ST[t] ? badge(t, x.status) : ''}</div>${meta.filter(Boolean).map(m => `<div class="meta">${esc(m)}</div>`).join('')}</button>`;
 const CARD = {
-  vacancies:v => card('vacancies', v, v.title, [[v.city, rate(v)].filter(Boolean).join(' · '), [v.housing && 'з житлом', by('agencies', v.agency_id)?.name, `кандидатів: ${S.d.candidates.filter(c => c.vacancy_id === v.id).length}`].filter(Boolean).join(' · ')]),
+  vacancies:v => card('vacancies', v, v.title, [[v.city, rate(v)].filter(Boolean).join(' · '), [v.housing && 'з житлом', by('agencies', v.agency_id)?.name, `кандидатів: ${S.d.candidates.filter(c => c.vacancy_id === v.id).length}`].filter(Boolean).join(' · '), who(v) && '👥 ' + who(v)]),
   candidates:c => card('candidates', c, c.full_name, [[c.city, c.phone].filter(Boolean).join(' · '), by('vacancies', c.vacancy_id)?.title, !c.consent_at && '⚠️ Немає згоди RODO']),
   publications:p => card('publications', p, p.group_name, [by('vacancies', p.vacancy_id)?.title, p.published_at ? 'Опубліковано ' + fDT(p.published_at) : p.planned_at ? fDT(p.planned_at) + (p.status === 'planned' && new Date(p.planned_at) < new Date() ? ' · час минув' : '') : 'Без дати']),
   commissions:m => card('commissions', m, money(m.amount, m.currency), [[by('candidates', m.candidate_id)?.full_name, by('agencies', m.agency_id)?.name].filter(Boolean).join(' → '), m.status === 'paid' ? m.paid_at && 'Виплачено ' + fD(m.paid_at) : m.due_date && 'До ' + fD(m.due_date)]),
-  agencies:a => card('agencies', a, a.name, [[a.contact_person, a.phone].filter(Boolean).join(' · ')])
+  agencies:a => card('agencies', a, a.name, [[a.contact_person, a.phone].filter(Boolean).join(' · '), who(a) && '👥 ' + who(a)])
 };
 const byPlan = (a, b) => (a.planned_at || '9') < (b.planned_at || '9') ? -1 : 1;
 function items(t){
@@ -271,7 +274,8 @@ function openSheet(t, id){
   if (t === 'commissions'){ title = money(x.amount, x.currency); b = L('Кандидат', by('candidates', x.candidate_id)?.full_name) + L('Агенція', ag) + L('Очікую до', x.due_date && fD(x.due_date)) + L('Виплачено', x.paid_at && fD(x.paid_at)) + L('Нотатки', x.notes); }
   if (t === 'agencies'){ title = x.name; b = L('Контактна особа', x.contact_person) + L('Телефон', x.phone) + L('Email', x.email) + L('Нотатки', x.notes); }
   const st = ST[t] ? `<div class="chips" style="margin:10px -18px 6px">${stOpts(t).map(([k, l]) => `<button class="chip ${x.status === k ? 'on' : ''}" aria-pressed="${x.status === k}" data-act="st" data-t="${t}" data-id="${esc(id)}" data-v="${k}">${l}</button>`).join('')}</div>` : '';
-  sheet(title, `${st}${b}${a ? `<div class="acts">${a}</div>` : ''}<div class="acts">${A('edit', 'Редагувати')}${A('del', 'Видалити', 'danger')}</div>`);
+  if (who(x)) b += L('Хто додав', who(x));
+  sheet(title, `${st}${b}${a ? `<div class="acts">${a}</div>` : ''}<div class="acts">${A('edit', 'Редагувати')}${mine(x) ? A('del', 'Видалити', 'danger') : ''}</div>`);
 }
 const stamp = (t, o, old) => {
   if (o.status === old?.status) return o;
@@ -284,6 +288,7 @@ const copy = async s => { try { await navigator.clipboard.writeText(s); toast('�
 function settings(){
   const k = S.keys;
   sheet('Налаштування', `<h3 class="sec">Агенції</h3><div class="list">${S.d.agencies.map(CARD.agencies).join('')}</div><button class="btn ghost w" data-act="add" data-t="agencies">Додати агенцію</button>
+  ${S.team.length > 1 ? `<h3 class="sec">Спільна робота</h3><p class="small mute">Разом із: ${esc(S.team.filter(m => m.user_id !== S.user.id).map(m => m.display_name).join(', '))}. Вакансії та агенції спільні. Кандидати, пости й комісії в кожного свої.</p><form data-form="me"><label class="f" for="mn">Моє ім’я для партнера</label><div class="row"><input id="mn" name="name" required maxlength="40" value="${esc(S.team.find(m => m.user_id === S.user.id)?.display_name)}"><button class="btn">OK</button></div></form>` : ''}
   <h3 class="sec">Muse</h3><p class="small mute">Muse бачить вакансії, пости, комісії та кандидатів без прізвищ, контактів і нотаток. Видаляти він нічого не може.</p>
   ${k.map(x => `<div class="row sp" style="margin-top:8px"><span>${esc(x.name)} · <code>${esc(x.prefix)}…</code><br><small class="mute">${x.last_used_at ? 'використано ' + fDT(x.last_used_at) : 'ще не використовувався'}</small></span><button class="linkb" data-act="revoke" data-id="${esc(x.id)}">Відкликати</button></div>`).join('')}
   ${S.demo ? '<p class="small" style="margin-top:8px">Ключ можна створити після входу.</p>' : '<button class="btn ghost w" data-act="newkey">Створити ключ для Muse</button>'}
@@ -302,7 +307,7 @@ const ACT = {
   add:b => editSheet(b.dataset.t), edit:b => editSheet(b.dataset.t, b.dataset.id), open:b => openSheet(b.dataset.t, b.dataset.id), close,
   st:async b => { const { t, id, v } = b.dataset, x = by(t, id); if (x.status === v) return; await save(t, id, stamp(t, { status:v }, x)); render(); openSheet(t, id); toast('Статус змінено'); },
   del:b => { const { t, id } = b.dataset, posts = t === 'vacancies' ? S.d.publications.filter(p => p.vacancy_id === id).length : 0;
-    sheet('Видалити назавжди?', `<p class="mute">Відновити запис не вийде.${posts ? ` Разом із вакансією зникнуть її пости: ${posts}.` : ''}</p><div class="acts"><button class="btn ghost" data-act="open" data-t="${t}" data-id="${esc(id)}">Скасувати</button><button class="btn danger" data-act="delOk" data-t="${t}" data-id="${esc(id)}">Видалити</button></div>`); },
+    sheet('Видалити назавжди?', `<p class="mute">Відновити запис не вийде.${posts ? ` Пости цієї вакансії (${posts}) залишаться, але без прив’язки до неї.` : ''}${(t === 'vacancies' || t === 'agencies') && S.team.length > 1 ? ' У партнера цей запис теж зникне.' : ''}</p><div class="acts"><button class="btn ghost" data-act="open" data-t="${t}" data-id="${esc(id)}">Скасувати</button><button class="btn danger" data-act="delOk" data-t="${t}" data-id="${esc(id)}">Видалити</button></div>`); },
   delOk:async b => { await del(b.dataset.t, b.dataset.id); close(); render(); toast('Видалено'); },
   gen:b => { const f = b.closest('form'), v = by('vacancies', f.vacancy_id.value); if (!v) return toast('Спершу обери вакансію.'); f.post_text.value = postText(v); },
   mkpost:b => editSheet('publications', null, { vacancy_id:b.dataset.id, post_text:postText(by('vacancies', b.dataset.id)) }),
@@ -324,6 +329,7 @@ const ACT = {
   out:async () => { await S.sb.auth.signOut(); close(); }
 };
 const FORM = {
+  me:async d => { const n = d.name.trim(); if (!n) return toast('Впиши ім’я.'); await q(S.sb.from('team_members').update({ display_name:n }).eq('user_id', S.user.id)); S.team.find(m => m.user_id === S.user.id).display_name = n; toast('Збережено'); },
   auth:async d => {
     if (S.authMode === 'register'){
       const r = await q(S.sb.auth.signUp({ email:d.email.trim(), password:d.password, options:{ emailRedirectTo:location.origin + location.pathname } }));
@@ -362,7 +368,7 @@ document.addEventListener('visibilitychange', async () => { if (document.visibil
 
 async function enter(){
   S.loading = true; S.err = ''; render();
-  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; } } catch(e){ console.error(e); S.err = errMsg(e); }
+  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; } } catch(e){ console.error(e); S.err = errMsg(e); }
   S.loading = false; render();
 }
 async function boot(){
