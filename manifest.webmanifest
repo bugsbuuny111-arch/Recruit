@@ -1,5 +1,5 @@
 {
-  "id": "./", "name": "Рекрут", "short_name": "Рекрут", "description": "Вакансії, кандидати, публікації та комісії",
+  "id": "./", "name": "Rekrutacja", "short_name": "Rekrutacja", "description": "Вакансії, кандидати, публікації та комісії",
   "lang": "uk", "start_url": "./", "scope": "./", "display": "standalone", "orientation": "portrait",
   "background_color": "#070a12", "theme_color": "#070a12",
   "icons": [

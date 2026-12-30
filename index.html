@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Рекрут</title>
+<title>Rekrutacja</title>
 <meta name="theme-color" content="#070a12">
 <meta name="robots" content="noindex">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Рекрут">
+<meta name="apple-mobile-web-app-title" content="Rekrutacja">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -78,7 +78,7 @@ button.card{cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app"><div class="splash"><div class="logo">Рекрут<i>.</i></div></div></div>
+<div id="app"><div class="splash"><div class="logo">Rekrutacja<i>.</i></div></div></div>
 <div id="ovl"></div><div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -225,7 +225,7 @@ function viewHome(){
 const TABS = [['home','Огляд',I.home],['vacancies','Вакансії',I.case],['candidates','Кандидати',I.ppl],['publications','Пости',I.note],['commissions','Комісії',I.coin]];
 function viewAuth(){
   const reg = S.authMode === 'register';
-  return `<div class="wrap"><div style="text-align:center;margin:36px 0 24px"><div class="logo">Рекрут<i>.</i></div><p class="mute" style="margin-top:8px">Вакансії, кандидати, комісії</p></div>
+  return `<div class="wrap"><div style="text-align:center;margin:36px 0 24px"><div class="logo">Rekrutacja<i>.</i></div><p class="mute" style="margin-top:8px">Вакансії, кандидати, комісії</p></div>
   <div class="seg"><button data-act="auth" data-id="login" class="${reg ? '' : 'on'}">Вхід</button><button data-act="auth" data-id="register" class="${reg ? 'on' : ''}">Реєстрація</button></div>
   ${S.authMsg ? `<div class="banner info">${esc(S.authMsg)}</div>` : ''}
   <form class="card" data-form="auth"><label class="f" for="ae">Пошта</label><input id="ae" name="email" type="email" required autocomplete="email">
@@ -235,11 +235,11 @@ function viewAuth(){
 }
 function render(){
   let h;
-  if (S.loading) h = `<div class="splash"><div><div class="logo">Рекрут<i>.</i></div><p class="mute">Завантаження…</p></div></div>`;
+  if (S.loading) h = `<div class="splash"><div><div class="logo">Rekrutacja<i>.</i></div><p class="mute">Завантаження…</p></div></div>`;
   else if (S.err) h = `<div class="wrap"><div class="banner">${esc(S.err)}</div><button class="btn w" data-act="retry">Спробувати ще раз</button></div>`;
   else if (!S.user && !S.demo) h = viewAuth();
   else { const t = TABS.find(x => x[0] === S.tab), home = S.tab === 'home';
-    h = `<div class="wrap"><div class="top"><h1>${home ? 'Рекрут<span style="color:var(--ac)">.</span>' : t[1]}</h1>${home ? `<button class="icon gb" data-act="settings" aria-label="Налаштування">${I.gear}</button>` : `<button class="btn" data-act="add" data-t="${S.tab}">${I.plus}Додати</button>`}</div>
+    h = `<div class="wrap"><div class="top"><h1>${home ? 'Rekrutacja<span style="color:var(--ac)">.</span>' : t[1]}</h1>${home ? `<button class="icon gb" data-act="settings" aria-label="Налаштування">${I.gear}</button>` : `<button class="btn" data-act="add" data-t="${S.tab}">${I.plus}Додати</button>`}</div>
     ${S.demo ? `<div class="banner">Це приклади, нічого не зберігається. <button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}<main>${home ? viewHome() : viewList(S.tab)}</main></div>
     <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}<span>${x[1]}</span></button>`).join('')}</nav>`; }
   $('#app').innerHTML = h;
@@ -324,7 +324,7 @@ const ACT = {
     const doc = new URL('muse.md', location.href.split(/[?#]/)[0]).href;
     sheet('Ключ для Muse', `<div class="banner">Скопіюй зараз. Повністю ключ більше не покажеться.</div><div class="txt key" id="kv">${key}</div><button class="btn w" data-act="copyEl" data-id="#kv">Скопіювати ключ</button>
     <h3 class="sec">Як підключити</h3><ol class="small" style="padding-left:18px;margin:0"><li>У Muse відкрий налаштування конекторів і додай свій.</li><li>Збережи ключ як облікові дані з назвою <b>REKRUT_API_KEY</b>.</li><li>Надішли Muse це повідомлення:</li></ol>
-    <div class="txt" id="km">Підключи мій застосунок «Рекрут». Прочитай інструкцію: ${esc(doc)} і використовуй ключ з облікових даних REKRUT_API_KEY як Bearer token.</div><button class="btn ghost w" data-act="copyEl" data-id="#km">Скопіювати повідомлення</button><p class="small mute" style="margin-top:12px">Не надсилай ключ у чатах. Якщо він десь засвітився, відклич його й створи новий.</p>`);
+    <div class="txt" id="km">Підключи мій застосунок «Rekrutacja». Прочитай інструкцію: ${esc(doc)} і використовуй ключ з облікових даних REKRUT_API_KEY як Bearer token.</div><button class="btn ghost w" data-act="copyEl" data-id="#km">Скопіювати повідомлення</button><p class="small mute" style="margin-top:12px">Не надсилай ключ у чатах. Якщо він десь засвітився, відклич його й створи новий.</p>`);
   },
   revoke:b => sheet('Відкликати ключ?', `<p class="mute">Muse одразу втратить доступ.</p><div class="acts"><button class="btn ghost" data-act="settings">Скасувати</button><button class="btn danger" data-act="revokeOk" data-id="${esc(b.dataset.id)}">Відкликати</button></div>`),
   revokeOk:async b => { await q(S.sb.from('api_keys').delete().eq('id', b.dataset.id)); await loadKeys(); settings(); toast('Ключ відкликано'); },
