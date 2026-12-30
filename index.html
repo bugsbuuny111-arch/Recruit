@@ -11,8 +11,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Rekrutacja">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="logo-192.png">
+<link rel="apple-touch-icon" href="logo-apple-180.png">
 <style>
 :root{color-scheme:dark;--bg:#070a12;--card:rgba(255,255,255,.08);--line:rgba(255,255,255,.15);--ink:#fff;--mute:rgba(235,240,250,.66);--ac:#64b5ff;--ac2:#a5d3ff;--on:#06182b;--ok:#7fe3b4;--warn:#ffc27a;--bad:#ff8b98;
 --glass:blur(28px) saturate(160%);--hi:inset 0 1px 0 rgba(255,255,255,.18),0 10px 30px rgba(0,0,0,.35);--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--nav:calc(var(--sb) + 14px);--end:calc(var(--sb) + 18px)}
@@ -64,6 +64,7 @@ button.card{cursor:pointer}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--card);border:1px solid var(--line);border-radius:24px;padding:3px;gap:3px;margin-bottom:14px}
 .seg button{border:0;border-radius:20px;min-height:42px;background:none;cursor:pointer;color:var(--mute)}.seg button.on{background:rgba(255,255,255,.16);color:#fff;font-weight:600}
 .splash{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px}.logo{font-size:44px;font-weight:700;letter-spacing:-1px;line-height:1}.logo i{font-style:normal;color:var(--ac)}
+.mark{display:block;border-radius:24%}.splash .mark,.wrap .mark.big{width:88px;height:88px;margin:0 auto 16px}.top .mark{width:38px;height:38px;flex:none}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(2,4,9,.6);display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:rgba(20,27,42,.96);border:1px solid var(--line);border-bottom:0;border-radius:30px 30px 0 0;padding:14px 18px var(--end);animation:up .28s cubic-bezier(.2,.9,.3,1)}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
@@ -78,7 +79,7 @@ button.card{cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app"><div class="splash"><div class="logo">Rekrutacja<i>.</i></div></div></div>
+<div id="app"><div class="splash"><div><img class="mark big" src="logo-192.png" alt="" width="88" height="88"><div class="logo">Rekrutacja<i>.</i></div></div></div></div>
 <div id="ovl"></div><div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
@@ -225,7 +226,7 @@ function viewHome(){
 const TABS = [['home','Огляд',I.home],['vacancies','Вакансії',I.case],['candidates','Кандидати',I.ppl],['publications','Пости',I.note],['commissions','Комісії',I.coin]];
 function viewAuth(){
   const reg = S.authMode === 'register';
-  return `<div class="wrap"><div style="text-align:center;margin:36px 0 24px"><div class="logo">Rekrutacja<i>.</i></div><p class="mute" style="margin-top:8px">Вакансії, кандидати, комісії</p></div>
+  return `<div class="wrap"><div style="text-align:center;margin:36px 0 24px"><img class="mark big" src="logo-192.png" alt="" width="88" height="88"><div class="logo">Rekrutacja<i>.</i></div><p class="mute" style="margin-top:8px">Вакансії, кандидати, комісії</p></div>
   <div class="seg"><button data-act="auth" data-id="login" class="${reg ? '' : 'on'}">Вхід</button><button data-act="auth" data-id="register" class="${reg ? 'on' : ''}">Реєстрація</button></div>
   ${S.authMsg ? `<div class="banner info">${esc(S.authMsg)}</div>` : ''}
   <form class="card" data-form="auth"><label class="f" for="ae">Пошта</label><input id="ae" name="email" type="email" required autocomplete="email">
@@ -235,11 +236,11 @@ function viewAuth(){
 }
 function render(){
   let h;
-  if (S.loading) h = `<div class="splash"><div><div class="logo">Rekrutacja<i>.</i></div><p class="mute">Завантаження…</p></div></div>`;
+  if (S.loading) h = `<div class="splash"><div><img class="mark big" src="logo-192.png" alt="" width="88" height="88"><div class="logo">Rekrutacja<i>.</i></div><p class="mute">Завантаження…</p></div></div>`;
   else if (S.err) h = `<div class="wrap"><div class="banner">${esc(S.err)}</div><button class="btn w" data-act="retry">Спробувати ще раз</button></div>`;
   else if (!S.user && !S.demo) h = viewAuth();
   else { const t = TABS.find(x => x[0] === S.tab), home = S.tab === 'home';
-    h = `<div class="wrap"><div class="top"><h1>${home ? 'Rekrutacja<span style="color:var(--ac)">.</span>' : t[1]}</h1>${home ? `<button class="icon gb" data-act="settings" aria-label="Налаштування">${I.gear}</button>` : `<button class="btn" data-act="add" data-t="${S.tab}">${I.plus}Додати</button>`}</div>
+    h = `<div class="wrap"><div class="top">${home ? '<div class="row"><img class="mark" src="logo-192.png" alt="" width="38" height="38">' : ''}<h1>${home ? 'Rekrutacja<span style="color:var(--ac)">.</span>' : t[1]}</h1>${home ? '</div>' : ''}${home ? `<button class="icon gb" data-act="settings" aria-label="Налаштування">${I.gear}</button>` : `<button class="btn" data-act="add" data-t="${S.tab}">${I.plus}Додати</button>`}</div>
     ${S.demo ? `<div class="banner">Це приклади, нічого не зберігається. <button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}<main>${home ? viewHome() : viewList(S.tab)}</main></div>
     <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}<span>${x[1]}</span></button>`).join('')}</nav>`; }
   $('#app').innerHTML = h;
