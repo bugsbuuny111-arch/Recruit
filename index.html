@@ -17,8 +17,6 @@
 :root{color-scheme:light;--bg:#dbe4f7;--ink:#111a31;--mute:#46536f;--ac:#1267e6;--ac2:#0b57cc;--on:#fff;--line:rgba(255,255,255,.8);--hair:rgba(40,60,110,.13);--ok:#0c6b3c;--warn:#8b4700;--bad:#b3192f;
 --card:linear-gradient(155deg,rgba(255,255,255,.74),rgba(255,255,255,.42) 60%,rgba(255,255,255,.56));--glass:blur(26px) saturate(180%);--hi:inset 0 1px 0 #fff,0 8px 24px rgba(50,75,150,.13);
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--nav:calc(var(--sb) + 12px);--end:calc(var(--sb) + 18px)}
-/* Значок Netlify займає 64px унизу: меню й аркуші стають над ним, а без значка повертаються вниз */
-:root:has(#nl-badge-frame){--nav:max(calc(var(--sb) + 12px),66px);--end:max(calc(var(--sb) + 18px),72px)}
 *{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
 html{background:var(--bg)}
 body{margin:0;color:var(--ink);font:16px/1.4 -apple-system,"SF Pro Text",Inter,Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;overflow-x:clip;min-height:100dvh}
