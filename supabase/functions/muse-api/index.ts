@@ -21,7 +21,7 @@ async function sha256(s: string) {
   return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
-type F = "text" | "long" | "num" | "day" | "link" | "bool" | "id" | "time" | "date" | string[];
+type F = "text" | "long" | "num" | "day" | "link" | "bool" | "int" | "web" | "id" | "time" | "date" | string[];
 const SHARED = ["agencies", "vacancies"]; // спільні з командою
 const T: Record<string, { out: string; order: string; fields: Record<string, F>; req: string[]; write: string[] }> = {
   agencies: {
@@ -37,9 +37,13 @@ const T: Record<string, { out: string; order: string; fields: Record<string, F>;
     fields: { full_name: "text", phone: "text", messenger: "text", city: "text", vacancy_id: "id", agency_id: "id", status: ["new", "contacted", "ready", "submitted", "hired", "left", "rejected"], start_date: "date", end_date: "date", notes: "long" },
     req: ["full_name"], write: ["POST", "PATCH"] },
   publications: {
-    out: "id,vacancy_id,group_name,group_url,post_text,status,planned_at,published_at", order: "planned_at",
-    fields: { vacancy_id: "id", group_name: "text", group_url: "text", post_text: "long", planned_at: "time" },
+    out: "id,vacancy_id,group_name,group_url,post_text,status,planned_at,published_at,post_url,comments_count,reactions_count,stats_at", order: "planned_at",
+    fields: { vacancy_id: "id", group_name: "text", group_url: "text", post_text: "long", planned_at: "time", status: ["planned", "published", "skipped"], published_at: "time", post_url: "web", comments_count: "int", reactions_count: "int", feedback: "long" },
     req: ["vacancy_id", "group_name"], write: ["POST", "PATCH"] },
+  conversations: {
+    out: "id,person_name,chat_url,vacancy_id,publication_id,candidate_id,status,last_at,created_at", order: "created_at",
+    fields: { person_name: "text", chat_url: "web", vacancy_id: "id", publication_id: "id", status: ["new", "talking", "waiting", "done", "declined"], last_message: "long", summary: "long" },
+    req: ["person_name", "chat_url"], write: ["POST", "PATCH"] },
   commissions: { out: "id,candidate_id,agency_id,amount,currency,status,due_date,paid_at", order: "created_at", fields: {}, req: [], write: [] },
 };
 const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -51,6 +55,8 @@ function clean(t: string, body: Row, create: boolean): Row {
     if (v === null || v === "") { if (d.req.includes(k) || Array.isArray(f) || f === "bool") throw new Bad(400, k + " не може бути порожнім"); o[k] = null; continue; }
     if (Array.isArray(f)) { if (!f.includes(v)) throw new Bad(400, `${k}: ${f.join(" | ")}`); o[k] = v; }
     else if (f === "num") { const n = Number(v); if (!isFinite(n) || n < 0) throw new Bad(400, k + " має бути числом"); o[k] = n; }
+    else if (f === "int") { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > 1e9) throw new Bad(400, k + " має бути цілим числом"); o[k] = n; }
+    else if (f === "web") { const s = String(v).trim(); if (!/^https?:\/\//i.test(s) || s.length > 500) throw new Bad(400, k + " має починатися з https://"); o[k] = s; }
     else if (f === "day") { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 31) throw new Bad(400, k + " має бути числом від 1 до 31"); o[k] = n; }
     else if (f === "link") { const s = String(v).trim().slice(0, 500); if (!/^(https?|viber|tg):\/\//i.test(s)) throw new Bad(400, k + " має починатися з https://, viber:// або tg://"); o[k] = s; }
     else if (f === "bool") { if (typeof v !== "boolean") throw new Bad(400, k + ": true | false"); o[k] = v; }
@@ -65,6 +71,7 @@ function clean(t: string, body: Row, create: boolean): Row {
 }
 const view = (t: string, r: Row, U: string): Row => {
   if (SHARED.includes(t)) { const { owner_id, ...x } = r; return { ...x, mine: owner_id === U }; }
+  if (t === "conversations") { const { person_name, chat_url, ...x } = r; return { ...x, first_name: String(person_name).trim().split(/\s+/)[0], has_chat: !!chat_url }; }
   if (t !== "candidates") return r;
   const { full_name, phone, consent_at, ...x } = r;
   return { ...x, first_name: String(full_name).trim().split(/\s+/)[0], has_phone: !!phone, has_consent: !!consent_at };
@@ -91,7 +98,7 @@ Deno.serve(async (req) => {
     if (!seg.length) {
       if (m !== "GET") throw new Bad(405, "Метод не підтримується");
       const n = async (t: string, col: string, vals: string[]) => { const r = await lead(t, sb.from(t).select("id", { count: "exact", head: true }).in("owner_id", own(t)).in(col, vals)); if (r.error) throw r.error; return r.count; };
-      return json({ app: "Рекрут", active_vacancies: await n("vacancies", "status", ["active"]), candidates_in_work: await n("candidates", "status", ["new", "contacted", "ready"]), planned_posts: await n("publications", "status", ["planned"]),
+      return json({ app: "Рекрут", active_vacancies: await n("vacancies", "status", ["active"]), candidates_in_work: await n("candidates", "status", ["new", "contacted", "ready"]), planned_posts: await n("publications", "status", ["planned"]), open_conversations: await n("conversations", "status", ["new", "talking", "waiting"]),
         endpoints: Object.entries(T).map(([t, d]) => ({ path: "/" + t, methods: ["GET", ...d.write], fields: d.fields, required: d.req })) });
     }
     const t = seg[0], d = Object.hasOwn(T, t) ? T[t] : null;
@@ -115,6 +122,16 @@ Deno.serve(async (req) => {
     const o = clean(t, body, m === "POST");
     if (t === "candidates" && o.status === "submitted") o.submitted_at = new Date().toISOString();
     if (t === "candidates" && o.status && o.status !== "left" && !("end_date" in o)) o.end_date = null;
+    if (t === "publications") {
+      if (o.status === "published" && !o.published_at) o.published_at = new Date().toISOString();
+      if (o.status && o.status !== "published") o.published_at = null;
+      if ("comments_count" in o || "reactions_count" in o) o.stats_at = new Date().toISOString();
+    }
+    // Та сама розмова вдруге: оновлюємо наявний запис, а не створюємо копію
+    if (t === "conversations" && m === "POST") {
+      const r = must(await sb.from(t).update(o).eq("owner_id", U).eq("chat_url", o.chat_url).select(d.out).maybeSingle()) as Row | null;
+      if (r) return json(view(t, r, U));
+    }
     if (m === "POST") return json(view(t, must(await sb.from(t).insert({ ...o, owner_id: U }).select(d.out).single()) as Row, U), 201);
     const r = must(await lead(t, sb.from(t).update(o).in("owner_id", own(t)).eq("id", id)).select(d.out).maybeSingle()) as Row | null;
     if (!r) throw new Bad(404, "Запис не знайдено");

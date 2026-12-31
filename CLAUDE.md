@@ -7,7 +7,7 @@
 - `index.html`: увесь застосунок (HTML, CSS, JS в одному файлі, без збірки й фреймворків).
 - `sw.js`: кешує лише оболонку. `manifest.webmanifest`, `rekrutacja-c-*.png`: встановлення та іконки.
 - `muse.md`: публічна інструкція для асистента Muse.
-- `supabase/migrations`: схема бази. `supabase/functions/muse-api`: API для Muse.
+- `supabase/migrations`: схема бази. `supabase/functions/muse-api`: API для Muse. `supabase/functions/notify`: розсилка сповіщень.
 
 ## Публікація
 
@@ -21,9 +21,11 @@
 
 ## База (Supabase, проєкт `ljnnatqrrtlrejrlwtsw`)
 
-- Таблиці: `agencies`, `vacancies`, `candidates`, `publications`, `commissions`, `api_keys`, `teams`, `team_members`.
-- Вакансії, агенції та кандидати спільні для команди: обоє читають і редагують, видаляє лише автор. Пости, комісії й ключі видно тільки власнику.
+- Таблиці: `agencies`, `vacancies`, `candidates`, `publications`, `commissions`, `conversations`, `api_keys`, `teams`, `team_members`; для сповіщень `push_subscriptions`, `push_outbox`, `push_keys` (останні дві лише для сервера).
+- Вакансії, агенції та кандидати спільні для команди: обоє читають і редагують, видаляє лише автор. Пости, розмови, комісії й ключі видно тільки власнику.
 - Кандидата веде `assigned_to` (порожньо = автор). `paid_parts` рахує тригер із комісій обох, щоб виплату не нарахувати двічі.
+- Розмова зі статусом `waiting` сама створює кандидата з міткою «Чекає вас» (`talk_ready`); коли кандидат виходить зі статусу `new`, `leave_new` закриває розмову. `demoTalks()` повторює це для прикладів.
+- Сповіщення: тригери пишуть у `push_outbox`, `pg_net` будить `notify` (`verify_jwt = false`, лише розсилає чергу), `pg_cron` о 9:00 за Варшавою нагадує про дзвінки. У тексті сповіщень лише ім’я, без прізвищ і телефонів.
 - Доступ тримається на RLS і `private.space()`. Тригер `check_refs` перевіряє посилання, `keep_owner` не дає змінити власника.
 - Зміни схеми роби новим файлом міграції. Наявні міграції вже застосовано, не редагуй їх.
 - Для нової таблиці: RLS, політики, явні `grant` для `authenticated`, `revoke` для `anon`. Потім перевір двома користувачами, що чужих даних не видно.
