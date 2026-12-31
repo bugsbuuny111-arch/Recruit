@@ -313,7 +313,7 @@ const CARD = {
     ${mini([['man', plural(nCand(v), 'кандидат', 'кандидати', 'кандидатів')], ['doc', plural(nPosts(v), 'пост', 'пости', 'постів')], v.updated_at && ['clock', 'Оновлено ' + fDay(v.updated_at)], by('agencies', v.agency_id) && ['org', by('agencies', v.agency_id).name], v.housing && ['house', 'Житло'], who(v) && ['users', who(v)]])}</button>`,
   candidates:c => `<div class="card per"><div class="row" style="gap:0;padding-right:${c.status === 'ready' ? 8 : 0}px"><button class="hit" ${at('open', 'candidates', c.id)}>${ava(c)}<span class="g"><b>${esc(c.full_name)}</b><small>${esc([by('vacancies', c.vacancy_id)?.title, c.city].filter(Boolean).join(' • ') || 'Без вакансії')}</small></span>${badge('candidates', c.status)}</button>${c.status === 'ready' ? `<button class="send" ${at('give', 'candidates', c.id)} aria-label="Передати в агенцію: ${esc(c.full_name)}"><span>${F.send}</span></button>` : ''}</div>${c.consent_at || c.status === 'rejected' ? '' : `<div class="alert">${F.warn}Немає згоди RODO</div>`}</div>`,
   publications:p => { const v = by('vacancies', p.vacancy_id); return `<button class="card vac" ${at('open', 'publications', p.id)}><div class="tt">${jobTile(v, 1)}<h3>${esc(p.group_name)}</h3>${badge('publications', p.status)}</div>
-    <div class="ln">${F.case}<span>${esc(v?.title || 'Без вакансії')}</span></div><div class="ln">${F.clock}<span>${p.published_at ? 'Опубліковано ' + esc(fDT(p.published_at)) : p.planned_at ? esc(when(p.planned_at)) + (p.status === 'planned' && new Date(p.planned_at) < new Date() ? ' • час минув' : '') : 'Без дати'}</span>${GO}</div></button>`; },
+    <div class="ln">${F.case}<span>${esc([v?.title || 'Без вакансії', v?.city].filter(Boolean).join(' • '))}</span></div><div class="ln">${F.clock}<span>${p.published_at ? 'Опубліковано ' + esc(fDT(p.published_at)) : p.planned_at ? esc(when(p.planned_at)) + (p.status === 'planned' && new Date(p.planned_at) < new Date() ? ' • час минув' : '') : 'Без дати'}</span>${GO}</div></button>`; },
   commissions:m => `<button class="card vac" ${at('open', 'commissions', m.id)}><div class="tt">${tile('zl', m.status === 'paid' ? 'gr' : 'pu', 1)}<h3 style="font-size:22px">${esc(money(m.amount, m.currency))}</h3>${badge('commissions', m.status)}</div>
     ${by('candidates', m.candidate_id) ? `<div class="ln">${F.man}<span>${esc(by('candidates', m.candidate_id).full_name)}</span></div>` : ''}<div class="ln">${F.org}<span>${esc(by('agencies', m.agency_id)?.name || 'Агенцію не вказано')}</span>${GO}</div>
     ${m.paid_at || m.due_date ? mini([['clock', m.paid_at ? 'Виплачено ' + fD(m.paid_at) : 'Очікую до ' + fD(m.due_date)]]) : ''}</button>`,
@@ -325,15 +325,17 @@ const CARD = {
 const agRow = a => `<button class="card per hit row" style="padding:12px;gap:12px" ${at('open', 'agencies', a.id)}>${tile('org', 'sk')}<span class="g"><b>${esc(a.name)}</b><small>${esc([fee(a), a.contact_name, a.phone, who(a) && 'додано: ' + who(a)].filter(Boolean).join(' • '))}</small></span>${GO}</button>`;
 const byPlan = (a, b) => (a.planned_at || '9') < (b.planned_at || '9') ? -1 : 1;
 const ADD = { vacancies:'Додати нову вакансію', candidates:'Додати кандидата', publications:'Запланувати пост', commissions:'Додати комісію' };
-// Пошук і міста: лише там, де в запису є місто
-const FIND = { vacancies:['Пошук: посада, місто, агенція', v => [v.title, v.city, by('agencies', v.agency_id)?.name, v.schedule, v.description]], candidates:['Пошук: ім’я, телефон, місто', c => [c.full_name, c.phone, digits(c.phone), c.city, c.messenger, by('vacancies', c.vacancy_id)?.title]] };
-const SORT = { vacancies:[['','Спершу нові'],['city','За містами'],['rate','Вища ставка']], candidates:[['','Спершу нові'],['city','За містами'],['name','За ім’ям']] };
-const cityKey = x => (x.city || '').trim().replace(/\s+/g, ' ').toLowerCase();
+// Пошук і міста. Пост бере місто зі своєї вакансії
+const FIND = { vacancies:['Пошук: посада, місто, агенція', v => [v.title, v.city, by('agencies', v.agency_id)?.name, v.schedule, v.description]], candidates:['Пошук: ім’я, телефон, місто', c => [c.full_name, c.phone, digits(c.phone), c.city, c.messenger, by('vacancies', c.vacancy_id)?.title]], publications:['Пошук: група, вакансія, місто', p => { const v = by('vacancies', p.vacancy_id); return [p.group_name, v?.title, v?.city, by('agencies', v?.agency_id)?.name, p.post_text]; }] };
+const SORT = { vacancies:[['','Спершу нові'],['city','За містами'],['rate','Вища ставка']], candidates:[['','Спершу нові'],['city','За містами'],['name','За ім’ям']], publications:[['','За датою'],['city','За містами'],['group','За групою']] };
+const cityOf = x => ('group_name' in x ? by('vacancies', x.vacancy_id)?.city : x.city) || '';
+const cityKey = x => cityOf(x).trim().replace(/\s+/g, ' ').toLowerCase();
+const cityName = x => { const c = cityOf(x).trim(); return c.charAt(0).toUpperCase() + c.slice(1); };
 const uk = (a, b) => a.localeCompare(b, 'uk');
 const byStatus = t => S.d[t].filter(x => !S.fil[t] || x.status === S.fil[t]);
 // Міста за кількістю записів. Вибране місто лишається, навіть якщо за статусом у ньому порожньо
 function cities(t){
-  const m = new Map(), add = (x, n) => { const k = cityKey(x); if (k) m.set(k, { k, name:m.get(k)?.name || x.city.trim(), n:(m.get(k)?.n || 0) + n }); };
+  const m = new Map(), add = (x, n) => { const k = cityKey(x); if (k) m.set(k, { k, name:m.get(k)?.name || cityName(x), n:(m.get(k)?.n || 0) + n }); };
   byStatus(t).forEach(x => add(x, 1));
   if (S.city[t] && !m.has(S.city[t])) S.d[t].filter(x => cityKey(x) === S.city[t]).slice(0, 1).forEach(x => add(x, 0));
   return [...m.values()].sort((a, b) => b.n - a.n || uk(a.name, b.name));
@@ -344,11 +346,12 @@ function items(t){
   if (words.length) l = l.filter(x => { const h = FIND[t][1](x).filter(Boolean).join(' ').toLowerCase(); return words.every(w => h.includes(w)); });
   if (t === 'publications') l = [...l].sort(byPlan);
   if (sort === 'rate') l = [...l].sort((a, b) => (b.rate_max ?? b.rate_min ?? -1) - (a.rate_max ?? a.rate_min ?? -1));
+  if (sort === 'group') l = [...l].sort((a, b) => uk(a.group_name, b.group_name));
   if (sort === 'name') l = [...l].sort((a, b) => uk(a.full_name, b.full_name));
   let h = '';
   if (sort === 'city'){
     const g = new Map(); l.forEach(x => g.set(cityKey(x), [...(g.get(cityKey(x)) || []), x]));
-    h = [...g].sort((a, b) => !a[0] - !b[0] || uk(a[0], b[0])).map(([k, x]) => `<h3 class="gh">${F.pin}${esc(k ? x[0].city.trim() : 'Без міста')} <small>${x.length}</small></h3>${x.map(CARD[t]).join('')}`).join('');
+    h = [...g].sort((a, b) => !a[0] - !b[0] || uk(a[0], b[0])).map(([k, x]) => `<h3 class="gh">${F.pin}${esc(k ? cityName(x[0]) : 'Без міста')} <small>${x.length}</small></h3>${x.map(CARD[t]).join('')}`).join('');
   } else h = l.map(CARD[t]).join('');
   const lost = words.length || S.city[t];
   return (h || `<div class="card empty">${lost ? 'Нічого не знайдено.' : S.d[t].length ? 'За цим фільтром нічого немає.' : 'Поки порожньо.'}${lost ? `<br><button class="linkb" style="margin-top:8px" data-act="clear" data-t="${t}">Скинути пошук і місто</button>` : ''}</div>`) + `<button class="dash" data-act="add" data-t="${t}">${PLUS}${ADD[t]}</button>`;
