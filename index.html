@@ -105,6 +105,7 @@ details.more{margin-top:14px}details.more summary{min-height:44px;display:flex;a
 .key{font-family:ui-monospace,monospace;font-size:13px;word-break:break-all}
 .tags{display:flex;flex-wrap:wrap;gap:6px}.tg{font-size:13px;font-weight:600;border-radius:9px;padding:3px 9px;background:rgba(37,105,235,.12);color:#1a55c4}.tg.t1{background:rgba(214,54,72,.12);color:#b3202f}.tg.t2{background:rgba(20,140,90,.13);color:#0d6b45}.tg.t3{background:rgba(190,110,10,.14);color:#8a4d00}.tg.t4{background:rgba(120,70,210,.13);color:#6233b5}
 .per .tags{padding:0 12px 11px 68px}.fold{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:0 4px;margin-top:6px;border:0;background:none;color:inherit;font:inherit;font-weight:650;text-align:left}.fold small{color:var(--mute);font-weight:500}.fold .go{margin-left:auto;transition:transform .2s}.fold[aria-expanded=true] .go{transform:rotate(90deg)}
+.xl{overflow-x:auto;border:1px solid var(--line);border-radius:14px;background:#fff}.xl table{border-collapse:collapse;font-size:13px}.xl th{background:#2569eb;color:#fff;text-align:left;font-weight:600}.xl th,.xl td{padding:8px 10px;white-space:nowrap;vertical-align:top}.xl td{border-top:1px solid #e1e6f0}.pg{display:block;width:100%;border:1px solid var(--line);border-radius:10px;margin-top:10px}.expok{position:sticky;bottom:-34px;margin-bottom:-34px;padding:14px 0 44px;background:linear-gradient(transparent,#e6ebf8 22%)}
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.acts .btn{padding:0 5px;font-size:15px;gap:6px;letter-spacing:-.3px}.acts .btn:only-child,.acts .btn.full{grid-column:1/-1}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav) + 84px);transform:translateX(-50%);z-index:30;background:#1b2542;color:#fff;border-radius:18px;padding:11px 17px;font-size:14.5px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
@@ -626,7 +627,7 @@ const giveText = c => { const v = by('vacancies', c.vacancy_id); return [`Кан
 function giveSheet(id){
   const c = by('candidates', id), A = (a, i, l, k) => `<button class="btn ${k}" ${at(a, 'candidates', id)}>${F[i]}${l}</button>`;
   sheet('Передати в агенцію', `${c.consent_at ? '' : `<div class="banner red">${F.warn}<span>Немає згоди RODO. Спершу отримай її від кандидата.</span></div><button class="btn ghost w" style="margin:0 0 4px" ${at('consent', 'candidates', id)}>${F.ok}Згоду отримано</button>`}
-  <div class="txt" id="gt">${esc(giveText(c))}</div><div class="acts">${A('share', 'send', 'Поділитися', '')}${A('gcopy', 'doc', 'Скопіювати', 'ghost a')}${c.status === 'submitted' || worked(c) ? '' : A('giveOk', 'ok', 'Позначити переданим', 'ghost full')}</div>`, { icon:ava(c), sub:agOf(c)?.name || 'Агенцію не вказано' });
+  <div class="txt" id="gt">${esc(giveText(c))}</div><div class="acts">${A('share', 'send', 'Поділитися', '')}${A('gcopy', 'doc', 'Скопіювати', 'ghost a')}${A('exp', 'doc', 'Файл Excel або PDF', 'ghost a full')}${c.status === 'submitted' || worked(c) ? '' : A('giveOk', 'ok', 'Позначити переданим', 'ghost full')}</div>`, { icon:ava(c), sub:agOf(c)?.name || 'Агенцію не вказано' });
 }
 function tagSheet(id){
   const c = by('candidates', id), has = c.tags || [];
@@ -677,7 +678,7 @@ function settings(){
   ${k.map(x => `<div class="row" style="margin-top:12px">${tile('key', 'pu')}<span class="g">${esc(x.name)} · <span class="mute">••••••••</span><br><small class="mute">створено ${fDay(x.created_at)} • ${x.last_used_at ? 'використано ' + fDT(x.last_used_at) : 'ще не використовувався'}</small></span><button class="linkb" data-act="revoke" data-id="${esc(x.id)}">Відкликати</button></div>`).join('')}
   ${S.demo ? '<p class="small" style="margin-top:8px">Ключ можна створити після входу.</p>' : `<button class="btn ghost a w" style="margin-top:14px" data-act="newkey">${F.key}Створити ключ для Muse</button>`}</div>
   ${S.demo ? '' : h('Сповіщення') + pushCard()}
-  ${h('Копія даних')}<div class="card"><p class="small mute">Збережи запасну копію на телефон або в хмару. У файлі є телефони кандидатів, тож не пересилай його стороннім.</p><button class="btn ghost a w" data-act="backup">${F.doc}Усі дані одним файлом</button><button class="btn ghost a w" data-act="csv">${F.users}Кандидати для Excel</button></div>
+  ${h('Копія даних')}<div class="card"><p class="small mute">Таблиця, щоб подивитися чи роздрукувати, або запасна копія для відновлення. У файлах є телефони кандидатів, тож не пересилай їх стороннім.</p><button class="btn w" data-act="exp">${F.doc}Експорт в Excel або PDF</button><button class="btn ghost a w" data-act="backup">Запасна копія (JSON)</button></div>
   ${S.demo ? '' : `${h('Акаунт')}<div class="card"><p class="mute">${esc(S.user?.email)}</p><button class="btn ghost w" data-act="out">Вийти</button></div>`}`);
 }
 // ───── Сповіщення ─────
@@ -706,9 +707,107 @@ function download(name, type, text){
   const u = URL.createObjectURL(new Blob([text], { type })), a = document.createElement('a');
   a.href = u; a.download = name; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 6e4); toast('Файл збережено в завантаження');
 }
-// Табуляція на початку не дає Excel сприйняти значення на кшталт «+48…» чи «=…» як формулу
-const cell = v => `"${String(v ?? '').replace(/^(?=[=+\-@])/, '\t').replace(/"/g, '""')}"`;
 const hex = b => [...new Uint8Array(b)].map(x => pad(x.toString(16))).join('');
+
+// ───── Експорт: Excel або PDF, спершу перегляд ─────
+// Колонка: [назва, значення, ширина в PDF; 0 — лише в Excel]. Дату передаємо як { d:'РРРР-ММ-ДД' }, щоб Excel бачив справжню дату
+const day = v => v ? { d:String(v).length > 10 ? ymd(new Date(v)) : v } : '', vacName = id => { const v = by('vacancies', id); return v ? `${v.title}, ${v.city}` : ''; };
+const EXP = {
+  candidates:['Кандидати', () => S.d.candidates, [['Ім’я та прізвище', c => c.full_name, 16], ['Телефон', c => c.phone, 13], ['Месенджер', c => c.messenger, 0], ['Місто', c => c.city, 9], ['Статус', c => ST.candidates[c.status]?.[0], 9], ['Вакансія', c => vacName(c.vacancy_id), 18], ['Агенція', c => agOf(c)?.name, 14], ['Передзвонити', c => day(c.next_call), 0], ['Старт роботи', c => day(c.start_date), 9], ['Останній день', c => day(c.end_date), 9], ['Згода RODO', c => day(c.consent_at), 9], ['Мітки', c => (c.tags || []).join(', '), 0], ['Веде', c => S.team.length > 1 ? nameOf(leadOf(c)) : '', 0], ['Нотатки', c => c.notes, 0]]],
+  vacancies:['Вакансії', () => S.d.vacancies, [['Посада', v => v.title, 18], ['Місто', v => v.city, 10], ['Агенція', v => by('agencies', v.agency_id)?.name, 14], ['Ставка від', v => num(v.rate_min), 7], ['Ставка до', v => num(v.rate_max), 7], ['Тип', v => v.rate_type, 6], ['Графік', v => v.schedule, 15], ['Житло', v => v.housing ? v.housing_details || 'Так' : 'Ні', 12], ['Статус', v => ST.vacancies[v.status]?.[0], 8], ['Опис', v => v.description, 0]]],
+  agencies:['Агенції', () => S.d.agencies, [['Назва', a => a.name, 18], ['Комісія, zł', a => num(a.commission_amount), 8], ['До, zł', a => num(a.commission_amount_max), 7], ['Тип', a => a.commission_type, 6], ['Умова виплати', a => COND[a.payout_condition], 17], ['День виплати', a => num(a.payout_day), 8], ['Фактура', a => a.invoice_required ? 'Так' : 'Ні', 7], ['Контакт', a => a.contact_name, 13], ['Телефон', a => a.phone, 13], ['Посилання', a => a.contact_link, 0], ['Email', a => a.email, 0], ['Активна', a => a.is_active === false ? 'Ні' : 'Так', 0], ['Нотатки', a => a.notes, 0]]],
+  pays:['Виплати', () => pays(), [['Кандидат', p => p.c?.full_name, 18], ['Агенція', p => p.a?.name, 16], ['Сума', p => p.amount, 8], ['Валюта', p => p.cur || 'PLN', 6], ['Статус', p => ST.commissions[p.status]?.[0], 10], ['Дата', p => day(p.date), 10], ['Частина', p => ({ '14d':'14 днів', '30d':'30 днів', split_14:'1 з 2', split_30:'2 з 2' })[p.part], 8], ['Нотатки', p => p.m?.notes, 0]]],
+  publications:['Пости', () => S.d.publications, [['Група', p => p.group_name, 20], ['Вакансія', p => vacName(p.vacancy_id), 20], ['Статус', p => ST.publications[p.status]?.[0], 10], ['Заплановано', p => day(p.planned_at), 9], ['Опубліковано', p => day(p.published_at), 9], ['Коментарі', p => num(p.comments_count), 8], ['Реакції', p => num(p.reactions_count), 8], ['Посилання', p => p.post_url || p.group_url, 0], ['Відгуки', p => p.feedback, 0], ['Текст', p => p.post_text, 0]]],
+  conversations:['Розмови', () => S.d.conversations, [['Ім’я', x => x.person_name, 14], ['Вакансія', x => vacName(x.vacancy_id), 18], ['Етап', x => ST.conversations[x.status]?.[0], 10], ['Остання відповідь', x => x.last_message, 26], ['Коротко', x => x.summary, 22], ['Востаннє', x => day(x.last_at), 9], ['Посилання', x => x.chat_url, 0]]]
+};
+const num = v => v == null || v === '' ? '' : +v;
+const show = v => v == null ? '' : v.d ? v.d.split('-').reverse().join('.') : typeof v === 'number' ? String(v).replace('.', ',') : String(v);
+// Для агенції йде лише потрібне: без нотаток, міток і того, хто веде
+const oneTable = c => { const v = by('vacancies', c.vacancy_id); return { name:'Кандидат', cols:['Поле', 'Дані'], w:[1, 2.4], rows:[['Ім’я та прізвище', c.full_name], ['Телефон', c.phone], ['Месенджер', c.messenger], ['Місто', c.city], ['Вакансія', v && `${v.title}, ${v.city}`], ['Дата старту', day(c.start_date)]].filter(r => r[1]) }; };
+function expTables(pdf){
+  if (S.exp.one) return [oneTable(by('candidates', S.exp.one))];
+  return Object.entries(EXP).filter(([k]) => !S.exp.off[k]).map(([, [name, get, cols]]) => { const cs = pdf ? cols.filter(c => c[2]) : cols; return { name, cols:cs.map(c => c[0]), w:cs.map(c => c[2] || 12), rows:get().map(x => cs.map(c => c[1](x) ?? '')) }; }).filter(t => t.rows.length);
+}
+
+// Excel: .xlsx — це ZIP із XML. Текст пишемо як текст, тож «+48…» чи «=…» не стають формулою
+const xml = v => String(v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const CRC = Array.from({ length:256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? n >>> 1 ^ 0xedb88320 : n >>> 1; return n >>> 0; });
+function zip(files){
+  const enc = new TextEncoder(), out = [], dir = []; let at = 0;
+  const le = (...p) => { const b = new Uint8Array(p.reduce((s, x) => s + x[1], 0)), v = new DataView(b.buffer); let i = 0; for (const [n, l] of p){ l === 2 ? v.setUint16(i, n, true) : v.setUint32(i, n, true); i += l; } return b; };
+  for (const [name, text] of files){
+    const n = enc.encode(name), d = enc.encode(text); let c = ~0; for (const b of d) c = CRC[(c ^ b) & 255] ^ c >>> 8; c = ~c >>> 0;
+    const mid = [[20, 2], [2048, 2], [0, 2], [0, 2], [33, 2], [c, 4], [d.length, 4], [d.length, 4], [n.length, 2], [0, 2]];
+    out.push(le([0x04034b50, 4], ...mid), n, d);
+    dir.push(le([0x02014b50, 4], [20, 2], ...mid, [0, 2], [0, 2], [0, 2], [0, 4], [at, 4]), n); at += 30 + n.length + d.length;
+  }
+  const size = dir.reduce((s, x) => s + x.length, 0);
+  return [...out, ...dir, le([0x06054b50, 4], [0, 2], [0, 2], [files.length, 2], [files.length, 2], [size, 4], [at, 4], [0, 2])];
+}
+const colName = n => (n > 25 ? String.fromCharCode(64 + Math.floor(n / 26)) : '') + String.fromCharCode(65 + n % 26);
+function xlsx(ts){
+  const H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', M = 'http://schemas.openxmlformats.org/spreadsheetml/2006/main', R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', P = 'http://schemas.openxmlformats.org/package/2006';
+  const cell = (v, r, c, s) => { const a = colName(c) + r; return v === '' || v == null ? '' : v.d ? `<c r="${a}" s="2"><v>${Math.round(Date.parse(v.d) / 864e5) + 25569}</v></c>` : typeof v === 'number' ? `<c r="${a}" s="3"><v>${v}</v></c>` : `<c r="${a}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${xml(String(v).slice(0, 32000))}</t></is></c>`; };
+  const sheet = t => { const last = colName(t.cols.length - 1) + (t.rows.length + 1);
+    return `${H}<worksheet xmlns="${M}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${t.cols.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.min(45, Math.max(c.length + 4, ...t.rows.map(r => show(r[i]).length + 2)))}" customWidth="1"/>`).join('')}</cols><sheetData>${[t.cols, ...t.rows].map((r, i) => `<row r="${i + 1}">${r.map((v, c) => cell(v, i + 1, c, i ? 0 : 1)).join('')}</row>`).join('')}</sheetData><autoFilter ref="A1:${last}"/></worksheet>`; };
+  return new Blob(zip([
+    ['[Content_Types].xml', `${H}<Types xmlns="${P}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>${ts.map((_, i) => `<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`).join('')}</Types>`],
+    ['_rels/.rels', `${H}<Relationships xmlns="${P}/relationships"><Relationship Id="rId1" Type="${R}/officeDocument" Target="xl/workbook.xml"/></Relationships>`],
+    ['xl/workbook.xml', `${H}<workbook xmlns="${M}" xmlns:r="${R}"><sheets>${ts.map((t, i) => `<sheet name="${xml(t.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/_rels/workbook.xml.rels', `${H}<Relationships xmlns="${P}/relationships">${ts.map((_, i) => `<Relationship Id="rId${i + 1}" Type="${R}/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`).join('')}<Relationship Id="rId${ts.length + 1}" Type="${R}/styles" Target="styles.xml"/></Relationships>`],
+    ['xl/styles.xml', `${H}<styleSheet xmlns="${M}"><numFmts count="1"><numFmt numFmtId="164" formatCode="dd\\.mm\\.yyyy"/></numFmts><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2569EB"/></patternFill></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf><alignment vertical="top" wrapText="1"/></xf><xf fontId="1" fillId="2" applyFont="1" applyFill="1"/><xf numFmtId="164" applyNumberFormat="1"><alignment horizontal="left" vertical="top"/></xf><xf><alignment horizontal="left" vertical="top"/></xf></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`],
+    ...ts.map((t, i) => [`xl/worksheets/sheet${i + 1}.xml`, sheet(t)])
+  ]), { type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+}
+
+// PDF: малюємо сторінки A4 самі, тому перегляд і файл однакові, а кирилиця не залежить від шрифтів у PDF
+function* pdfPages(ts, tall){
+  const W = tall ? 794 : 1123, H = tall ? 1123 : 794, X = 40, B = H - 44, font = (w, s) => `${w} ${s}px Inter, Roboto, system-ui, sans-serif`;
+  let cv, g, y, n = 0;
+  const page = () => { cv = document.createElement('canvas'); cv.width = W * 2; cv.height = H * 2; g = cv.getContext('2d'); g.scale(2, 2); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.textBaseline = 'top'; n++; g.fillStyle = '#6b7690'; g.font = font(400, 11); g.fillText(`Rekrutacja • ${show({ d:ymd(new Date()) })}`, X, H - 30); g.textAlign = 'right'; g.fillText(String(n), W - X, H - 30); g.textAlign = 'left'; y = 36; };
+  const wrap = (s, w) => { const out = []; for (const p of s.split('\n')){ let l = ''; for (let word of p.split(/\s+/)){ if (l && g.measureText(l + ' ' + word).width > w){ out.push(l); l = ''; } while (!l && word.length > 1 && g.measureText(word).width > w){ let k = word.length - 1; while (k > 1 && g.measureText(word.slice(0, k)).width > w) k--; out.push(word.slice(0, k)); word = word.slice(k); } l = l ? l + ' ' + word : word; } out.push(l); } return out.length > 8 ? [...out.slice(0, 7), out[7] + '…'] : out; };
+  page();
+  for (const t of ts){
+    const sum = t.w.reduce((a, b) => a + b, 0), w = t.w.map(x => x / sum * (W - 2 * X));
+    const row = (r, head) => { g.font = font(head ? 600 : 400, tall ? 14 : 11.5); const lh = tall ? 20 : 16, ls = r.map((v, i) => wrap(show(v), w[i] - 12)), h = Math.max(...ls.map(l => l.length)) * lh + 10; return { ls, h, lh, draw(){ if (head){ g.fillStyle = '#2569eb'; g.fillRect(X, y, W - 2 * X, h); } g.font = font(head ? 600 : 400, tall ? 14 : 11.5); g.fillStyle = head ? '#fff' : '#111a31'; let x = X; ls.forEach((l, i) => { l.forEach((s, j) => g.fillText(s, x + 6, y + 6 + j * lh)); x += w[i]; }); y += h; g.fillStyle = '#d5dcea'; g.fillRect(X, y, W - 2 * X, 1); } }; };
+    const title = more => { g.font = font(700, 19); g.fillStyle = '#111a31'; g.fillText(t.name + (more ? ' (далі)' : ''), X, y); y += 32; row(t.cols, 1).draw(); };
+    if (y > 40 && y + 130 > B){ yield cv; page(); }
+    title();
+    for (const r of t.rows){ let x = row(r); if (y + x.h > B){ yield cv; page(); title(1); x = row(r); } x.draw(); }
+    y += 28;
+  }
+  yield cv;
+}
+const jpeg = cv => new Promise((ok, no) => cv.toBlob(async b => b ? ok(new Uint8Array(await b.arrayBuffer())) : no(new Error('Не вдалося створити PDF.')), 'image/jpeg', .92));
+async function pdf(ts, tall){
+  const enc = new TextEncoder(), out = [], pos = []; let len = 0, n = 0; const [w, h] = tall ? [595.28, 841.89] : [841.89, 595.28];
+  const put = x => { const b = typeof x === 'string' ? enc.encode(x) : x; out.push(b); len += b.length; }, obj = (i, ...b) => { pos[i] = len; put(i + ' 0 obj\n'); b.forEach(put); put('\nendobj\n'); };
+  put('%PDF-1.4\n');
+  for (const cv of pdfPages(ts, tall)){
+    const j = await jpeg(cv), i = 3 + n++ * 3, c = `q ${w} 0 0 ${h} 0 0 cm /I Do Q`;
+    obj(i, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${w} ${h}]/Resources<</XObject<</I ${i + 1} 0 R>>>>/Contents ${i + 2} 0 R>>`);
+    obj(i + 1, `<</Type/XObject/Subtype/Image/Width ${cv.width}/Height ${cv.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${j.length}>>\nstream\n`, j, '\nendstream');
+    obj(i + 2, `<</Length ${c.length}>>\nstream\n${c}\nendstream`); cv.width = 0;
+  }
+  obj(1, '<</Type/Catalog/Pages 2 0 R>>'); obj(2, `<</Type/Pages/Count ${n}/Kids[${Array.from({ length:n }, (_, k) => 3 + k * 3 + ' 0 R').join(' ')}]>>`);
+  const x = len; put(`xref\n0 ${pos.length}\n0000000000 65535 f \n${pos.slice(1).map(p => String(p).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${pos.length}/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`);
+  return new Blob(out, { type:'application/pdf' });
+}
+function expPick(){
+  const one = S.exp.one;
+  sheet('У якому форматі?', `${one ? '<p class="mute">Ім’я, контакти, місто й вакансія. Нотатки та мітки у файл не потраплять.</p>' : `<p class="mute">Вибери, що додати у файл.</p><div class="pick">${Object.entries(EXP).map(([k, [n, get]]) => `<button class="chip ${S.exp.off[k] ? '' : 'on'}" aria-pressed="${!S.exp.off[k]}" data-act="expSec" data-id="${k}">${n}&nbsp; ${get().length}</button>`).join('')}</div>`}
+  <div class="acts" style="margin-top:18px"><button class="btn" data-act="expShow" data-id="xlsx">${F.doc}Excel</button><button class="btn" data-act="expShow" data-id="pdf">${F.doc}PDF</button></div><p class="small mute" style="margin-top:12px">Спершу побачиш, як виглядатиме файл. Щоб копіювати з нього текст, бери Excel: у PDF сторінки — це зображення.</p>`, { sub:one ? by('candidates', one).full_name : 'Експорт даних' });
+}
+async function expShow(kind){
+  const ts = expTables(kind === 'pdf'); if (!ts.length) return toast('Немає даних для файлу.');
+  S.exp.kind = kind; let body;
+  if (kind === 'pdf'){
+    await document.fonts?.ready; const im = []; let n = 0;
+    for (const cv of pdfPages(ts, !!S.exp.one)){ if (++n <= 4) im.push(`<img class="pg" alt="Сторінка ${n}" src="${cv.toDataURL('image/jpeg', .8)}">`); cv.width = 0; }
+    body = im.join('') + `<p class="small mute" style="margin-top:10px">${n > 4 ? `Показано 4 сторінки з ${n}.` : 'Сторінок: ' + n + '.'}</p>`;
+  } else body = ts.map(t => `<h3 style="margin:16px 0 8px">${esc(t.name)} <small class="mute">${t.rows.length}</small></h3><div class="xl"><table><tr>${t.cols.map(c => `<th>${esc(c)}</th>`).join('')}</tr>${t.rows.slice(0, 5).map(r => `<tr>${r.map(v => { const s = show(v); return `<td>${esc(s.length > 60 ? s.slice(0, 60) + '…' : s)}</td>`; }).join('')}</tr>`).join('')}</table></div>${t.rows.length > 5 ? `<p class="small mute" style="margin-top:6px">Ще ${t.rows.length - 5} у файлі.</p>` : ''}`).join('');
+  sheet('Так підходить?', `${body}<div class="acts expok"><button class="btn ghost" data-act="expBack">Назад</button><button class="btn" data-act="expSave">Так, скачати</button></div>`, { sub:(kind === 'pdf' ? 'PDF' : 'Excel') + ' • перегляд' });
+}
 
 // Ціль живе лише на цьому телефоні
 const savedGoal = () => { try { return Number(localStorage.getItem('goal')) || 0; } catch(e){ return 0; } };
@@ -724,11 +823,10 @@ const ACT = {
   clear:b => { S.q[b.dataset.t] = S.city[b.dataset.t] = ''; render(); },
   sub:b => { S.sub = b.dataset.id; render(); }, pub:b => { S.pub = b.dataset.id; render(); },
   backup:async () => { const d = await everything(); download(`rekrutacja-${ymd(new Date())}.json`, 'application/json', JSON.stringify({ app:'Rekrutacja', made_at:new Date().toISOString(), ...d }, null, 1)); },
-  csv:async () => {
-    const d = await everything(), f = (t, id, k) => d[t].find(x => x.id === id)?.[k];
-    const l = [['Ім’я та прізвище','Телефон','Месенджер','Місто','Статус','Вакансія','Агенція','Передзвонити','Старт роботи','Останній день','Згода RODO','Мітки','Веде','Нотатки'], ...d.candidates.map(c => [c.full_name, c.phone, c.messenger, c.city, ST.candidates[c.status]?.[0], f('vacancies', c.vacancy_id, 'title'), f('agencies', c.agency_id || f('vacancies', c.vacancy_id, 'agency_id'), 'name'), c.next_call, c.start_date, c.end_date, c.consent_at?.slice(0, 10), (c.tags || []).join(', '), S.team.length > 1 ? nameOf(leadOf(c)) : '', c.notes])];
-    download(`kandydaty-${ymd(new Date())}.csv`, 'text/csv;charset=utf-8', '\ufeff' + l.map(r => r.map(cell).join(';')).join('\r\n'));
-  },
+  exp:async b => { if (!S.demo && !b.dataset.id){ const d = await everything(); for (const t of TABLES) d[t].sort((a, b) => a.created_at < b.created_at ? 1 : -1); S.d = d; } S.exp = { one:b.dataset.id || '', off:{} }; expPick(); },
+  expSec:b => { S.exp.off[b.dataset.id] = !S.exp.off[b.dataset.id]; expPick(); },
+  expShow:b => expShow(b.dataset.id), expBack:() => expPick(),
+  expSave:async () => { const { kind, one } = S.exp, ts = expTables(kind === 'pdf'), blob = kind === 'pdf' ? await pdf(ts, !!one) : xlsx(ts); download(`${one ? 'kandydat' : 'rekrutacja'}-${ymd(new Date())}.${kind}`, blob.type, blob); close(); },
   newTerms:async b => { await save('candidates', b.dataset.id, { terms:null }); render(); openSheet('candidates', b.dataset.id); toast('Умови оновлено'); },
   lead:b => { S.lead = b.dataset.id; render(); }, grp:b => { S.grp = b.dataset.id; render(); },
   fold:b => { S.fold[b.dataset.id] = !!b.dataset.v; $('#list').innerHTML = items('candidates'); },
