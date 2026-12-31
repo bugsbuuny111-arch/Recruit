@@ -21,7 +21,7 @@ async function sha256(s: string) {
   return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
-type F = "text" | "long" | "num" | "day" | "link" | "bool" | "id" | "time" | string[];
+type F = "text" | "long" | "num" | "day" | "link" | "bool" | "id" | "time" | "date" | string[];
 const SHARED = ["agencies", "vacancies"]; // спільні з командою
 const T: Record<string, { out: string; order: string; fields: Record<string, F>; req: string[]; write: string[] }> = {
   agencies: {
@@ -33,8 +33,8 @@ const T: Record<string, { out: string; order: string; fields: Record<string, F>;
     fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", housing: "bool", housing_details: "text", description: "long", status: ["active", "paused", "closed"] },
     req: ["title", "city"], write: ["POST", "PATCH"] },
   candidates: {
-    out: "id,full_name,city,status,vacancy_id,agency_id,phone,consent_at,created_at", order: "created_at",
-    fields: { full_name: "text", phone: "text", messenger: "text", city: "text", vacancy_id: "id", agency_id: "id", status: ["new", "contacted", "ready", "submitted", "hired", "rejected"], notes: "long" },
+    out: "id,full_name,city,status,vacancy_id,agency_id,start_date,end_date,phone,consent_at,created_at", order: "created_at",
+    fields: { full_name: "text", phone: "text", messenger: "text", city: "text", vacancy_id: "id", agency_id: "id", status: ["new", "contacted", "ready", "submitted", "hired", "left", "rejected"], start_date: "date", end_date: "date", notes: "long" },
     req: ["full_name"], write: ["POST", "PATCH"] },
   publications: {
     out: "id,vacancy_id,group_name,group_url,post_text,status,planned_at,published_at", order: "planned_at",
@@ -55,6 +55,7 @@ function clean(t: string, body: Row, create: boolean): Row {
     else if (f === "link") { const s = String(v).trim().slice(0, 500); if (!/^(https?|viber|tg):\/\//i.test(s)) throw new Bad(400, k + " має починатися з https://, viber:// або tg://"); o[k] = s; }
     else if (f === "bool") { if (typeof v !== "boolean") throw new Bad(400, k + ": true | false"); o[k] = v; }
     else if (f === "id") { if (!UUID.test(String(v))) throw new Bad(400, k + " має бути id"); o[k] = v; }
+    else if (f === "date") { const s = String(v); if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || isNaN(Date.parse(s)) || new Date(s).toISOString().slice(0, 10) !== s) throw new Bad(400, k + " має бути датою РРРР-ММ-ДД"); o[k] = s; }
     else if (f === "time") { const n = Date.parse(String(v)); if (isNaN(n)) throw new Bad(400, k + " має бути ISO 8601, напр. 2027-01-05T18:00:00+01:00"); o[k] = new Date(n).toISOString(); }
     else { const s = String(v).trim().slice(0, f === "long" ? 5000 : 200); if (k === "group_url" && !/^https?:\/\//i.test(s)) throw new Bad(400, "group_url має починатися з https://"); if (!s && d.req.includes(k)) throw new Bad(400, k + " обов’язковий"); o[k] = s; }
   }
@@ -110,6 +111,7 @@ Deno.serve(async (req) => {
     if (!body || typeof body !== "object" || Array.isArray(body)) throw new Bad(400, "Тіло має бути JSON-об’єктом");
     const o = clean(t, body, m === "POST");
     if (t === "candidates" && o.status === "submitted") o.submitted_at = new Date().toISOString();
+    if (t === "candidates" && o.status && o.status !== "left" && !("end_date" in o)) o.end_date = null;
     if (m === "POST") return json(view(t, must(await sb.from(t).insert({ ...o, owner_id: U }).select(d.out).single()) as Row, U), 201);
     const r = must(await sb.from(t).update(o).in("owner_id", own(t)).eq("id", id).select(d.out).maybeSingle()) as Row | null;
     if (!r) throw new Bad(404, "Запис не знайдено");
