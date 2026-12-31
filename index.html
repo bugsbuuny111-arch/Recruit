@@ -155,7 +155,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],['contact_person','Контактна особа','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', authMode:'login', authMsg:'', busy:false, q:'', fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:'', fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
 
 let tt; const toast = (m, ms = 2800) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); };
 function errMsg(e){
@@ -165,6 +165,9 @@ function errMsg(e){
   if (/Email not confirmed/i.test(m)) return 'Пошту ще не підтверджено. Відкрий лист від Supabase.';
   if (/already registered/i.test(m)) return 'Ця пошта вже зареєстрована. Увійди.';
   if (/rate limit/i.test(m)) return 'Забагато спроб. Зачекай трохи й повтори.';
+  if (/should be different/i.test(m)) return 'Це твій старий пароль. Придумай інший.';
+  if (/session missing/i.test(m)) return 'Посилання вже не діє. Запроси новий лист.';
+  if (/only request this after/i.test(m)) return 'Лист щойно надіслано. Зачекай хвилину й повтори.';
   if (/Password should be/i.test(m)) return 'Пароль закороткий або надто простий.';
   if (/vacancies_check/.test(m)) return 'Ставка «до» не може бути меншою за «від».';
   return m || 'Щось пішло не так.';
@@ -297,20 +300,31 @@ function viewHome(){
 }
 const TABS = [['home','Огляд',F.home],['vacancies','Вакансії',F.case,'Керуй відкритими позиціями'],['candidates','Кандидати',F.users,'Усі, з ким працюєш'],['publications','Пости',F.doc,'План для груп Facebook'],['commissions','Комісії',F.zl,'Очікувані й виплачені']];
 const LOGO = '<img class="mark big" src="rekrutacja-b-192.png" alt="" width="92" height="92"><div class="logo">Rekrutacja<i>.</i></div>';
+const authHead = p => `<div class="wrap" style="padding-bottom:var(--end)"><div style="text-align:center;margin:40px 0 22px">${LOGO}<p class="mute" style="margin-top:6px">${p}</p></div>`;
+const viewForgot = () => `${authHead('Відновлення пароля')}
+  <form class="card" data-form="forgot" style="padding:16px"><p class="mute">Надішлемо на пошту посилання, за яким задаси новий пароль.</p><label class="f" for="ae">Пошта</label><input id="ae" name="email" type="email" required autocomplete="email" value="${esc(S.authMail)}">
+  <button class="btn w" style="margin-top:18px">Надіслати лист</button></form>
+  <button class="btn ghost a w" style="margin-top:14px" data-act="auth" data-id="login">Назад до входу</button></div>`;
+const viewNewPass = () => `${authHead('Новий пароль')}
+  <form class="card" data-form="newpass" style="padding:6px 16px 16px"><input type="email" name="email" autocomplete="username" value="${esc(S.user.email)}" readonly hidden><label class="f" for="np">Новий пароль</label><input id="np" name="password" type="password" minlength="8" required autocomplete="new-password">
+  <label class="f" for="np2">Повтори пароль</label><input id="np2" name="again" type="password" minlength="8" required autocomplete="new-password">
+  <button class="btn w" style="margin-top:18px">Зберегти пароль</button></form></div>`;
 function viewAuth(){
+  if (S.authMode === 'forgot') return viewForgot();
   const reg = S.authMode === 'register';
-  return `<div class="wrap" style="padding-bottom:var(--end)"><div style="text-align:center;margin:40px 0 22px">${LOGO}<p class="mute" style="margin-top:6px">Вакансії, кандидати, комісії</p></div>
+  return `${authHead('Вакансії, кандидати, комісії')}
   <div class="seg"><button data-act="auth" data-id="login" class="${reg ? '' : 'on'}">Вхід</button><button data-act="auth" data-id="register" class="${reg ? 'on' : ''}">Реєстрація</button></div>
   ${S.authMsg ? `<div class="banner info"><span>${esc(S.authMsg)}</span></div>` : ''}
-  <form class="card" data-form="auth" style="padding:6px 16px 16px"><label class="f" for="ae">Пошта</label><input id="ae" name="email" type="email" required autocomplete="email">
+  <form class="card" data-form="auth" style="padding:6px 16px 16px"><label class="f" for="ae">Пошта</label><input id="ae" name="email" type="email" required autocomplete="email" value="${esc(S.authMail)}">
   <label class="f" for="ap">Пароль</label><input id="ap" name="password" type="password" minlength="8" required autocomplete="${reg ? 'new-password' : 'current-password'}">
-  <button class="btn w" style="margin-top:18px">${reg ? 'Зареєструватися' : 'Увійти'}</button></form>
+  <button class="btn w" style="margin-top:18px">${reg ? 'Зареєструватися' : 'Увійти'}</button>${reg ? '' : '<div style="text-align:center;margin-top:14px"><button type="button" class="linkb" data-act="auth" data-id="forgot">Забули пароль?</button></div>'}</form>
   <button class="btn ghost a w" style="margin-top:14px" data-act="demo">Подивитися з прикладами</button></div>`;
 }
 function render(){
   let h;
   if (S.loading) h = `<div class="splash"><div>${LOGO}<p class="mute" style="margin-top:6px">Завантаження…</p></div></div>`;
   else if (S.err) h = `<div class="wrap"><div class="banner red">${F.warn}<span>${esc(S.err)}</span></div><button class="btn w" data-act="retry">Спробувати ще раз</button></div>`;
+  else if (S.recover && S.user) h = viewNewPass();
   else if (!S.user && !S.demo) h = viewAuth();
   else { const t = TABS.find(x => x[0] === S.tab), home = S.tab === 'home', d = new Date().toLocaleDateString('uk-UA', { weekday:'long', day:'numeric', month:'long' });
     h = `<div class="wrap"><div class="brand"><img class="mark" src="rekrutacja-b-192.png" alt="" width="46" height="46"><b>Rekrutacja<i>.</i></b><button class="icon" data-act="settings" aria-label="Налаштування">${oi(I.gear)}</button></div>
@@ -391,7 +405,7 @@ const loadKeys = async () => { S.keys = S.demo ? [] : await q(S.sb.from('api_key
 const hex = b => [...new Uint8Array(b)].map(x => pad(x.toString(16))).join('');
 
 const ACT = {
-  auth:b => { S.authMode = b.dataset.id; S.authMsg = ''; render(); },
+  auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
   demo:() => { S.demo = true; S.tab = 'home'; demoData(); render(); },
   exitDemo:() => { S.demo = false; S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
@@ -434,6 +448,15 @@ const FORM = {
       if (!r.session){ S.authMode = 'login'; S.authMsg = `Лист надіслано на ${d.email.trim()}. Підтвердь пошту й увійди.`; render(); }
     } else await q(S.sb.auth.signInWithPassword({ email:d.email.trim(), password:d.password }));
   },
+  forgot:async d => {
+    const mail = S.authMail = d.email.trim();
+    await q(S.sb.auth.resetPasswordForEmail(mail, { redirectTo:location.origin + location.pathname }));
+    S.authMode = 'login'; S.authMsg = `Якщо ${mail} є в застосунку, туди прийде лист. Відкрий посилання з нього. Перевір і папку «Спам».`; render();
+  },
+  newpass:async d => {
+    if (d.password !== d.again) return toast('Паролі не збігаються.');
+    await q(S.sb.auth.updateUser({ password:d.password })); S.recover = false; render(); toast('Пароль змінено');
+  },
   save:async (d, f) => {
     const { t, id } = f.dataset, old = id ? by(t, id) : null, o = {};
     for (const [k,, ty] of FORMS[t].f().flatMap(x => Array.isArray(x[0]) ? x : [x])){
@@ -462,7 +485,7 @@ document.addEventListener('submit', async e => {
 document.addEventListener('input', e => { if (e.target.id === 'srch'){ S.q = e.target.value; $('#list').innerHTML = items('candidates'); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 // Muse може щось додати, поки застосунок згорнуто
-document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || $('#ovl').innerHTML) return; try { await loadAll(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || $('#ovl').innerHTML) return; try { await loadAll(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
 
 async function enter(){
   S.loading = true; S.err = ''; render();
@@ -472,6 +495,10 @@ async function enter(){
 async function boot(){
   if (!window.supabase){ S.loading = false; S.err = 'Не вдалося завантажити бібліотеку. Перевір інтернет.'; render(); return; }
   if (!S.sb){
+    // Посилання з листа: бібліотека прибирає ці дані з адреси, тому читаємо їх до неї
+    const h = new URLSearchParams(location.hash.slice(1));
+    S.recover = h.get('type') === 'recovery';
+    if (h.get('error')){ S.authMsg = 'Посилання з листа вже не діє. Запроси новий лист.'; history.replaceState(null, '', location.pathname); }
     S.sb = window.supabase.createClient(CFG.url, CFG.key);
     S.sb.auth.onAuthStateChange((ev, s) => { const u = s?.user || null, ch = u?.id !== S.user?.id; S.user = u; if (ch && ev !== 'INITIAL_SESSION') setTimeout(enter, 0); });
   }
