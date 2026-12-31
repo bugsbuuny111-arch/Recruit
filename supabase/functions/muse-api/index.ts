@@ -29,11 +29,11 @@ const T: Record<string, { out: string; order: string; fields: Record<string, F>;
     fields: { name: "text", commission_amount: "num", commission_amount_max: "num", commission_type: ["netto", "gross"], payout_condition: ["14d", "30d", "split_14_30", "hourly"], payout_day: "day", invoice_required: "bool", contact_name: "text", contact_link: "link", is_active: "bool" },
     req: ["name"], write: ["POST", "PATCH"] },
   vacancies: {
-    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,housing,housing_details,description,status,created_at,owner_id", order: "created_at",
-    fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", housing: "bool", housing_details: "text", description: "long", status: ["active", "paused", "closed"] },
+    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,housing,housing_details,couples,conditions,in_bot,description,status,created_at,owner_id", order: "created_at",
+    fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", housing: "bool", housing_details: "text", couples: ["yes", "no"], conditions: "long", in_bot: "bool", description: "long", status: ["active", "paused", "closed"] },
     req: ["title", "city"], write: ["POST", "PATCH"] },
   candidates: {
-    out: "id,full_name,city,status,vacancy_id,agency_id,start_date,end_date,phone,consent_at,created_at", order: "created_at",
+    out: "id,full_name,city,status,vacancy_id,agency_id,start_date,end_date,source,phone,consent_at,created_at", order: "created_at",
     fields: { full_name: "text", phone: "text", messenger: "text", city: "text", vacancy_id: "id", agency_id: "id", status: ["new", "contacted", "ready", "submitted", "hired", "left", "rejected"], start_date: "date", end_date: "date", notes: "long" },
     req: ["full_name"], write: ["POST", "PATCH"] },
   publications: {
