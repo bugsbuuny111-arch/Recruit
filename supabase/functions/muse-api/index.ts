@@ -83,11 +83,14 @@ Deno.serve(async (req) => {
 
     const me = must(await sb.from("team_members").select("team_id").eq("user_id", U).maybeSingle()) as Row | null;
     const team = me ? (must(await sb.from("team_members").select("user_id").eq("team_id", me.team_id)) as Row[]).map(x => x.user_id as string) : [U];
-    const own = (t: string) => SHARED.includes(t) ? team : [U];
+    // Кандидати: лише ті, кого веде власник ключа (assigned_to, а якщо порожньо чи людина вже не в команді — автор)
+    const own = (t: string) => SHARED.includes(t) || t === "candidates" ? team : [U];
+    // deno-lint-ignore no-explicit-any
+    const lead = (t: string, q: any) => t === "candidates" ? q.or(`assigned_to.eq.${U},and(owner_id.eq.${U},or(assigned_to.is.null,assigned_to.not.in.(${team.join(",")})))`) : q;
 
     if (!seg.length) {
       if (m !== "GET") throw new Bad(405, "Метод не підтримується");
-      const n = async (t: string, col: string, vals: string[]) => { const r = await sb.from(t).select("id", { count: "exact", head: true }).in("owner_id", own(t)).in(col, vals); if (r.error) throw r.error; return r.count; };
+      const n = async (t: string, col: string, vals: string[]) => { const r = await lead(t, sb.from(t).select("id", { count: "exact", head: true }).in("owner_id", own(t)).in(col, vals)); if (r.error) throw r.error; return r.count; };
       return json({ app: "Рекрут", active_vacancies: await n("vacancies", "status", ["active"]), candidates_in_work: await n("candidates", "status", ["new", "contacted", "ready"]), planned_posts: await n("publications", "status", ["planned"]),
         endpoints: Object.entries(T).map(([t, d]) => ({ path: "/" + t, methods: ["GET", ...d.write], fields: d.fields, required: d.req })) });
     }
@@ -97,11 +100,11 @@ Deno.serve(async (req) => {
     if (id && !UUID.test(id)) throw new Bad(404, "Запис не знайдено");
     if (m === "GET") {
       if (id) {
-        const r = must(await sb.from(t).select(d.out).in("owner_id", own(t)).eq("id", id).maybeSingle()) as Row | null;
+        const r = must(await lead(t, sb.from(t).select(d.out).in("owner_id", own(t)).eq("id", id)).maybeSingle()) as Row | null;
         if (!r) throw new Bad(404, "Запис не знайдено");
         return json(view(t, r, U));
       }
-      let q = sb.from(t).select(d.out).in("owner_id", own(t)).order(d.order, { ascending: d.order !== "created_at" }).limit(200);
+      let q = lead(t, sb.from(t).select(d.out).in("owner_id", own(t))).order(d.order, { ascending: d.order !== "created_at" }).limit(200);
       const st = url.searchParams.get("status");
       if (st && t !== "agencies") q = q.eq("status", st);
       return json((must(await q) as Row[]).map(r => view(t, r, U)));
@@ -113,7 +116,7 @@ Deno.serve(async (req) => {
     if (t === "candidates" && o.status === "submitted") o.submitted_at = new Date().toISOString();
     if (t === "candidates" && o.status && o.status !== "left" && !("end_date" in o)) o.end_date = null;
     if (m === "POST") return json(view(t, must(await sb.from(t).insert({ ...o, owner_id: U }).select(d.out).single()) as Row, U), 201);
-    const r = must(await sb.from(t).update(o).in("owner_id", own(t)).eq("id", id).select(d.out).maybeSingle()) as Row | null;
+    const r = must(await lead(t, sb.from(t).update(o).in("owner_id", own(t)).eq("id", id)).select(d.out).maybeSingle()) as Row | null;
     if (!r) throw new Bad(404, "Запис не знайдено");
     return json(view(t, r, U));
   } catch (e) {
