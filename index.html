@@ -82,6 +82,9 @@ input[type=checkbox].sw{appearance:none;-webkit-appearance:none;width:52px;heigh
 .ln{display:flex;align-items:center;gap:10px;margin-top:9px;font-size:16px}.ln>svg:first-child{width:20px;height:20px;color:var(--ac);flex:none}.ln span{flex:1}
 .mini{display:flex;flex-wrap:wrap;gap:7px;border-top:1px solid var(--hair);margin-top:12px;padding-top:11px}.mini span{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:11px;padding:6px 9px;font-size:13px}.mini svg{width:15px;height:15px;color:var(--ac)}
 .dash{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;min-height:72px;border:1.5px dashed rgba(40,85,170,.42);border-radius:24px;background:rgba(255,255,255,.2);color:var(--ac2);font-weight:600;cursor:pointer}.dash svg{width:22px;height:22px}
+.cities{display:flex;gap:10px;overflow-x:auto;margin:0 -16px 10px;padding:3px 16px 8px;scrollbar-width:none}.cities::-webkit-scrollbar{display:none}
+.city{flex:none;width:auto;min-width:112px;max-width:190px;padding:11px 13px;border-radius:20px;display:flex;align-items:center;gap:10px;cursor:pointer}.city b{display:block;font-weight:600;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.city small{color:var(--mute);font-size:13px}.city.on{background:linear-gradient(180deg,#2f86f8,#1163e2);color:#fff;border-color:rgba(255,255,255,.4)}.city.on small{color:#fff}
+.gh{display:flex;align-items:center;gap:8px;font-size:18px;margin:10px 0 0}.gh svg{width:20px;height:20px;color:var(--ac)}.gh small{color:var(--mute);font-weight:500;font-size:14px}
 .empty{text-align:center;padding:28px 18px;color:var(--mute)}
 .pr{display:flex;width:100%;gap:12px;align-items:center;border:0;background:none;text-align:left;padding:9px 0;cursor:pointer}.pr+.pr{border-top:1px solid var(--hair)}.pr b{display:block;font-weight:600;line-height:1.25}.pr small{color:var(--mute);font-size:13.5px}
 .tabs{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:var(--nav);width:calc(100% - 16px);max-width:544px;height:72px;border-radius:28px;padding:6px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px;background:linear-gradient(180deg,rgba(255,255,255,.74),rgba(238,243,255,.6));border:1px solid #fff;-webkit-backdrop-filter:var(--glass);backdrop-filter:var(--glass);box-shadow:inset 0 1px 0 #fff,0 10px 30px rgba(40,65,140,.22)}
@@ -166,7 +169,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:'', fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
 
 let tt; const toast = (m, ms = 2800) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); };
 function errMsg(e){
@@ -322,16 +325,41 @@ const CARD = {
 const agRow = a => `<button class="card per hit row" style="padding:12px;gap:12px" ${at('open', 'agencies', a.id)}>${tile('org', 'sk')}<span class="g"><b>${esc(a.name)}</b><small>${esc([fee(a), a.contact_name, a.phone, who(a) && 'додано: ' + who(a)].filter(Boolean).join(' • '))}</small></span>${GO}</button>`;
 const byPlan = (a, b) => (a.planned_at || '9') < (b.planned_at || '9') ? -1 : 1;
 const ADD = { vacancies:'Додати нову вакансію', candidates:'Додати кандидата', publications:'Запланувати пост', commissions:'Додати комісію' };
+// Пошук і міста: лише там, де в запису є місто
+const FIND = { vacancies:['Пошук: посада, місто, агенція', v => [v.title, v.city, by('agencies', v.agency_id)?.name, v.schedule, v.description]], candidates:['Пошук: ім’я, телефон, місто', c => [c.full_name, c.phone, digits(c.phone), c.city, c.messenger, by('vacancies', c.vacancy_id)?.title]] };
+const SORT = { vacancies:[['','Спершу нові'],['city','За містами'],['rate','Вища ставка']], candidates:[['','Спершу нові'],['city','За містами'],['name','За ім’ям']] };
+const cityKey = x => (x.city || '').trim().replace(/\s+/g, ' ').toLowerCase();
+const uk = (a, b) => a.localeCompare(b, 'uk');
+const byStatus = t => S.d[t].filter(x => !S.fil[t] || x.status === S.fil[t]);
+// Міста за кількістю записів. Вибране місто лишається, навіть якщо за статусом у ньому порожньо
+function cities(t){
+  const m = new Map(), add = (x, n) => { const k = cityKey(x); if (k) m.set(k, { k, name:m.get(k)?.name || x.city.trim(), n:(m.get(k)?.n || 0) + n }); };
+  byStatus(t).forEach(x => add(x, 1));
+  if (S.city[t] && !m.has(S.city[t])) S.d[t].filter(x => cityKey(x) === S.city[t]).slice(0, 1).forEach(x => add(x, 0));
+  return [...m.values()].sort((a, b) => b.n - a.n || uk(a.name, b.name));
+}
 function items(t){
-  let l = S.d[t].filter(x => !S.fil[t] || x.status === S.fil[t]);
-  if (t === 'candidates' && S.q){ const s = S.q.toLowerCase(); l = l.filter(c => [c.full_name, c.phone, c.city, c.messenger].join(' ').toLowerCase().includes(s)); }
+  let l = byStatus(t); const words = (S.q[t] || '').toLowerCase().split(/\s+/).filter(Boolean), sort = S.sort[t];
+  if (S.city[t]) l = l.filter(x => cityKey(x) === S.city[t]);
+  if (words.length) l = l.filter(x => { const h = FIND[t][1](x).filter(Boolean).join(' ').toLowerCase(); return words.every(w => h.includes(w)); });
   if (t === 'publications') l = [...l].sort(byPlan);
-  return (l.length ? l.map(CARD[t]).join('') : `<div class="card empty">${S.d[t].length ? 'За цим фільтром нічого немає.' : 'Поки порожньо.'}</div>`) + `<button class="dash" data-act="add" data-t="${t}">${PLUS}${ADD[t]}</button>`;
+  if (sort === 'rate') l = [...l].sort((a, b) => (b.rate_max ?? b.rate_min ?? -1) - (a.rate_max ?? a.rate_min ?? -1));
+  if (sort === 'name') l = [...l].sort((a, b) => uk(a.full_name, b.full_name));
+  let h = '';
+  if (sort === 'city'){
+    const g = new Map(); l.forEach(x => g.set(cityKey(x), [...(g.get(cityKey(x)) || []), x]));
+    h = [...g].sort((a, b) => !a[0] - !b[0] || uk(a[0], b[0])).map(([k, x]) => `<h3 class="gh">${F.pin}${esc(k ? x[0].city.trim() : 'Без міста')} <small>${x.length}</small></h3>${x.map(CARD[t]).join('')}`).join('');
+  } else h = l.map(CARD[t]).join('');
+  const lost = words.length || S.city[t];
+  return (h || `<div class="card empty">${lost ? 'Нічого не знайдено.' : S.d[t].length ? 'За цим фільтром нічого немає.' : 'Поки порожньо.'}${lost ? `<br><button class="linkb" style="margin-top:8px" data-act="clear" data-t="${t}">Скинути пошук і місто</button>` : ''}</div>`) + `<button class="dash" data-act="add" data-t="${t}">${PLUS}${ADD[t]}</button>`;
 }
 function viewList(t){
   const n = k => S.d[t].filter(x => !k || x.status === k).length;
-  return `${t === 'candidates' ? `<input id="srch" type="search" placeholder="Пошук: ім’я, телефон, місто" aria-label="Пошук кандидатів" value="${esc(S.q)}" style="margin-bottom:10px">` : ''}
+  const cs = FIND[t] ? cities(t) : [], card = (k, name, c) => `<button class="card city ${(S.city[t] || '') === k ? 'on' : ''}" aria-pressed="${(S.city[t] || '') === k}" data-act="city" data-t="${t}" data-id="${esc(k)}">${tile(k ? 'pin' : 'home', k ? '' : 'pu')}<span class="g"><b>${esc(name)}</b><small>${c}</small></span></button>`;
+  return `${FIND[t] ? `<input id="srch" type="search" data-t="${t}" placeholder="${FIND[t][0]}" aria-label="${FIND[t][0]}" value="${esc(S.q[t])}" style="margin-bottom:10px">` : ''}
+  ${cs.length > 1 || S.city[t] ? `<div class="cities">${card('', 'Усі міста', byStatus(t).length)}${cs.map(c => card(c.k, c.name, c.n)).join('')}</div>` : ''}
   <div class="chips">${[['','Усі'], ...stOpts(t)].map(([k, l]) => `<button class="chip ${S.fil[t] === k ? 'on' : ''}" data-act="fil" data-t="${t}" data-id="${k}">${l}&nbsp; ${n(k)}</button>`).join('')}</div>
+  ${FIND[t] && S.d[t].length > 1 ? `<select id="sort" data-t="${t}" aria-label="Сортування" style="margin-bottom:12px">${SORT[t].map(([k, l]) => `<option value="${k}" ${(S.sort[t] || '') === k ? 'selected' : ''}>Сортування: ${l.toLowerCase()}</option>`).join('')}</select>` : ''}
   <div class="list" id="list">${items(t)}</div>`;
 }
 function payBadge(p){
@@ -502,11 +530,13 @@ const savedGoal = () => { try { return Number(localStorage.getItem('goal')) || 0
 S.goal = savedGoal();
 const ACT = {
   auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
-  demo:() => { S.demo = true; S.tab = 'home'; S.sub = 'pay'; demoData(); render(); },
-  exitDemo:() => { S.demo = false; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  demo:() => { S.q = {}; S.city = {}; S.demo = true; S.tab = 'home'; S.sub = 'pay'; demoData(); render(); },
+  exitDemo:() => { S.q = {}; S.city = {}; S.demo = false; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
-  go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; } render(); scrollTo(0, 0); },
+  go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
+  city:b => { const { t, id } = b.dataset, x = $('.cities').scrollLeft; S.city[t] = S.city[t] === id ? '' : id; render(); const c = $('.cities'); if (c){ c.scrollLeft = x; $('.city.on')?.scrollIntoView({ block:'nearest', inline:'nearest' }); } },
+  clear:b => { S.q[b.dataset.t] = S.city[b.dataset.t] = ''; render(); },
   sub:b => { S.sub = b.dataset.id; render(); },
   start:b => startSheet(b.dataset.id), pay:b => paySheet(b.dataset.id, b.dataset.v),
   goal:() => sheet('Ціль на місяць', `<form data-form="goal"><p class="mute">Скільки комісій хочеш отримати за місяць. Ціль зберігається лише на цьому телефоні.</p><label class="f" for="gl">Сума, zł</label><input id="gl" name="goal" type="number" min="0" step="1" inputmode="numeric" value="${S.goal || ''}"><button class="btn w" style="margin-top:18px">Зберегти</button></form>`),
@@ -589,7 +619,8 @@ document.addEventListener('submit', async e => {
   try { await FORM[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch(x){ console.error(x); toast(errMsg(x), 4500); }
   S.busy = false; btn.disabled = false;
 });
-document.addEventListener('input', e => { if (e.target.id === 'srch'){ S.q = e.target.value; $('#list').innerHTML = items('candidates'); } });
+document.addEventListener('input', e => { if (e.target.id === 'srch'){ const t = e.target.dataset.t; S.q[t] = e.target.value; $('#list').innerHTML = items(t); } });
+document.addEventListener('change', e => { if (e.target.id === 'sort'){ const t = e.target.dataset.t; S.sort[t] = e.target.value; $('#list').innerHTML = items(t); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 // Muse може щось додати, поки застосунок згорнуто
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || $('#ovl').innerHTML) return; try { await loadAll(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
