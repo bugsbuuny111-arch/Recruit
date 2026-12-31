@@ -34,8 +34,19 @@ const card = (v: Any) => [`<b>${esc(v.title)}</b>`, `📍 ${esc(v.city)}`, rate(
 const caption = (v: Any) => [`<b>${esc(v.title)}</b> • ${esc(v.city)}`, v.couples === "yes" && "👫 Беруть пари", v.conditions && `⚙️ ${esc(cut(v.conditions, 300))}`].filter(Boolean).join("\n");
 const sign = (v: Any, art: string, bg: number) => sha(["card", TOKEN, CARD, v.id, art, bg, v.title, v.city, v.rate_min, v.rate_max, v.rate_type, v.schedule, v.housing, v.housing_details].join("|"));
 const CARD = 1; // збільш, коли зміниться вигляд картинки
+const pairNote = (v: Any, pair: boolean) => pair && !v.couples ? "\n\n👫 Чи беруть пари, уточнимо для вас." : "";
+const cardRows = (v: Any, open: boolean) => [[btn("✅ Відгукнутися", "a:" + v.id)], [open ? btn("🔼 Згорнути", "u:" + v.id) : btn("📖 Детальніше", "d:" + v.id)]];
+// «Детальніше» розгортає опис у тому самому повідомленні, щоб не гортати чат
+async function toggle(id: number, msg: Any, v: Any, open: boolean, pair: boolean) {
+  const photo = !!msg?.photo, full = card(v) + pairNote(v, pair) + "\n\n" + (v.details ? `<b>Детальніше</b>\n${esc(v.details)}` : "Решту розповість рекрутер: відгукніться, і він зв’яжеться з вами.");
+  const text = open ? full : (photo ? caption(v) : card(v)) + pairNote(v, pair), size = text.replace(/<[^>]*>/g, "").replace(/&(amp|lt|gt);/g, "_").length;
+  if (!msg?.message_id || !msg.date || (photo && size > 1024)) return say(id, full, cardRows(v, false).slice(0, 1)); // під картинку Telegram пускає до 1024 знаків
+  const o = { chat_id: id, message_id: msg.message_id, parse_mode: "HTML", reply_markup: { inline_keyboard: cardRows(v, open) } };
+  try { await tg(photo ? "editMessageCaption" : "editMessageText", photo ? { ...o, caption: text } : { ...o, text, link_preview_options: { is_disabled: true } }); }
+  catch (e) { if (!/not modified/.test((e as Error).message)) await say(id, full, cardRows(v, false).slice(0, 1)); } // старе повідомлення вже не змінити
+}
 async function sendCard(id: number, v: Any, all: Any[], pair: boolean) {
-  const note = pair && !v.couples ? "\n\n👫 Чи беруть пари, уточнимо для вас." : "", rows = [[btn("✅ Відгукнутися", "a:" + v.id)], [btn("📖 Детальніше", "d:" + v.id)]];
+  const note = pairNote(v, pair), rows = cardRows(v, false);
   try {
     const { art, bg } = look(v, all), k = await sign(v, art, bg);
     const have = must(await sb.rpc("bot_card", { p_key: k })) as string | null;
@@ -130,9 +141,9 @@ async function handle(up: Any) {
   if (/^s:(now|2w|later)$/.test(act)) { await save(u, { data: { ...u.data, start: act.slice(2) } }); return results(u); }
   if (/^m:\d{1,4}$/.test(act)) return results(u, +act.slice(2));
   if (/^a:[0-9a-f-]{36}$/.test(act)) { await save(u, { data: { ...u.data, want: act.slice(2) } }); return apply(u, cfg); }
-  if (/^d:[0-9a-f-]{36}$/.test(act)) {
+  if (/^[du]:[0-9a-f-]{36}$/.test(act)) {
     const v = (await vacancies()).find((x) => x.id === act.slice(2)); if (!v) return say(id, "Цю вакансію вже закрили. Подивіться інші.", HOME);
-    return say(id, card(v) + "\n\n" + (v.details ? `<b>Детальніше</b>\n${esc(v.details)}` : "Решту розповість рекрутер: відгукніться, і він зв’яжеться з вами."), [[btn("✅ Відгукнутися", "a:" + v.id)], [btn("🔎 Новий пошук", "find")]]);
+    return toggle(id, msg, v, act[0] === "d", u.data.who === "pair");
   }
   if (act === "yes" && u.step === "consent") { await save(u, { consent_at: new Date().toISOString() }); return apply(u, cfg); }
   if (act === "no") { await save(u, { step: "" }); return say(id, "Гаразд, нічого не зберегли. Вакансії можна дивитися й без цього.", HOME); }
