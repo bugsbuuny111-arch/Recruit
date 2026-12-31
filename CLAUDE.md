@@ -5,7 +5,7 @@
 ## Де що
 
 - `index.html`: увесь застосунок (HTML, CSS, JS в одному файлі, без збірки й фреймворків).
-- `sw.js`: кешує лише оболонку. `manifest.webmanifest`, `rekrutacja-b-*.png`: встановлення та іконки.
+- `sw.js`: кешує лише оболонку. `manifest.webmanifest`, `rekrutacja-c-*.png`: встановлення та іконки.
 - `muse.md`: публічна інструкція для асистента Muse.
 - `supabase/migrations`: схема бази. `supabase/functions/muse-api`: API для Muse.
 

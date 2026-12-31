@@ -1,6 +1,6 @@
 // Кешує лише оболонку. Дані кандидатів беруться із Supabase і тут не зберігаються.
-const PRE = 'recruit-shell-', CACHE = PRE + 'v10';
-const SHELL = ['./', './index.html', './manifest.webmanifest', './rekrutacja-b-192.png', './rekrutacja-b-512.png', './rekrutacja-b-180.png'];
+const PRE = 'recruit-shell-', CACHE = PRE + 'v11';
+const SHELL = ['./', './index.html', './manifest.webmanifest', './rekrutacja-c-192.png', './rekrutacja-c-512.png', './rekrutacja-c-180.png'];
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith(PRE) && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
