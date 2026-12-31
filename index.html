@@ -326,7 +326,12 @@ const agRow = a => `<button class="card per hit row" style="padding:12px;gap:12p
 const byPlan = (a, b) => (a.planned_at || '9') < (b.planned_at || '9') ? -1 : 1;
 const ADD = { vacancies:'Додати нову вакансію', candidates:'Додати кандидата', publications:'Запланувати пост', commissions:'Додати комісію' };
 // Пошук і міста. Пост бере місто зі своєї вакансії
-const FIND = { vacancies:['Пошук: посада, місто, агенція', v => [v.title, v.city, by('agencies', v.agency_id)?.name, v.schedule, v.description]], candidates:['Пошук: ім’я, телефон, місто', c => [c.full_name, c.phone, digits(c.phone), c.city, c.messenger, by('vacancies', c.vacancy_id)?.title]], publications:['Пошук: група, вакансія, місто', p => { const v = by('vacancies', p.vacancy_id); return [p.group_name, v?.title, v?.city, by('agencies', v?.agency_id)?.name, p.post_text]; }] };
+const FIND = { vacancies:['Пошук: посада, місто, агенція', v => [v.title, v.city, by('agencies', v.agency_id)?.name, v.schedule, v.description]], candidates:['Пошук: ім’я, телефон, місто', c => [c.full_name, c.phone, digits(c.phone), c.city, c.messenger, by('vacancies', c.vacancy_id)?.title]], publications:['Пошук: група, вакансія, місто', p => { const v = by('vacancies', p.vacancy_id); return [p.group_name, v?.title, v?.city, by('agencies', v?.agency_id)?.name, p.post_text]; }],
+  commissions:['Пошук: кандидат, агенція, місто', p => { const v = by('vacancies', p.c?.vacancy_id); return [p.c?.full_name, p.a?.name, p.c?.city, v?.title, v?.city, p.m?.notes]; }],
+  agencies:['Пошук: назва, контакт, телефон', a => [a.name, a.contact_name, a.phone, digits(a.phone), a.email, a.notes]] };
+const hits = (t, l) => { const w = (S.q[t] || '').toLowerCase().split(/\s+/).filter(Boolean); return w.length ? l.filter(x => { const h = FIND[t][1](x).filter(Boolean).join(' ').toLowerCase(); return w.every(y => h.includes(y)); }) : l; };
+const finder = t => `<input id="srch" type="search" data-t="${t}" placeholder="${FIND[t][0]}" aria-label="${FIND[t][0]}" value="${esc(S.q[t])}" style="margin-bottom:10px">`;
+const nothing = (t, all) => { const lost = (S.q[t] || '').trim() || S.city[t]; return `<div class="card empty">${lost ? 'Нічого не знайдено.' : all}${lost ? `<br><button class="linkb" style="margin-top:8px" data-act="clear" data-t="${t}">${S.city[t] ? 'Скинути пошук і місто' : 'Скинути пошук'}</button>` : ''}</div>`; };
 const SORT = { vacancies:[['','Спершу нові'],['city','За містами'],['rate','Вища ставка']], candidates:[['','Спершу нові'],['city','За містами'],['name','За ім’ям']], publications:[['','За датою'],['city','За містами'],['group','За групою']] };
 const cityOf = x => ('group_name' in x ? by('vacancies', x.vacancy_id)?.city : x.city) || '';
 const cityKey = x => cityOf(x).trim().replace(/\s+/g, ' ').toLowerCase();
@@ -341,9 +346,8 @@ function cities(t){
   return [...m.values()].sort((a, b) => b.n - a.n || uk(a.name, b.name));
 }
 function items(t){
-  let l = byStatus(t); const words = (S.q[t] || '').toLowerCase().split(/\s+/).filter(Boolean), sort = S.sort[t];
+  let l = hits(t, byStatus(t)); const sort = S.sort[t];
   if (S.city[t]) l = l.filter(x => cityKey(x) === S.city[t]);
-  if (words.length) l = l.filter(x => { const h = FIND[t][1](x).filter(Boolean).join(' ').toLowerCase(); return words.every(w => h.includes(w)); });
   if (t === 'publications') l = [...l].sort(byPlan);
   if (sort === 'rate') l = [...l].sort((a, b) => (b.rate_max ?? b.rate_min ?? -1) - (a.rate_max ?? a.rate_min ?? -1));
   if (sort === 'group') l = [...l].sort((a, b) => uk(a.group_name, b.group_name));
@@ -353,16 +357,15 @@ function items(t){
     const g = new Map(); l.forEach(x => g.set(cityKey(x), [...(g.get(cityKey(x)) || []), x]));
     h = [...g].sort((a, b) => !a[0] - !b[0] || uk(a[0], b[0])).map(([k, x]) => `<h3 class="gh">${F.pin}${esc(k ? cityName(x[0]) : 'Без міста')} <small>${x.length}</small></h3>${x.map(CARD[t]).join('')}`).join('');
   } else h = l.map(CARD[t]).join('');
-  const lost = words.length || S.city[t];
-  return (h || `<div class="card empty">${lost ? 'Нічого не знайдено.' : S.d[t].length ? 'За цим фільтром нічого немає.' : 'Поки порожньо.'}${lost ? `<br><button class="linkb" style="margin-top:8px" data-act="clear" data-t="${t}">Скинути пошук і місто</button>` : ''}</div>`) + `<button class="dash" data-act="add" data-t="${t}">${PLUS}${ADD[t]}</button>`;
+  return (h || nothing(t, S.d[t].length ? 'За цим фільтром нічого немає.' : 'Поки порожньо.')) + `<button class="dash" data-act="add" data-t="${t}">${PLUS}${ADD[t]}</button>`;
 }
 function viewList(t){
   const n = k => S.d[t].filter(x => !k || x.status === k).length;
-  const cs = FIND[t] ? cities(t) : [], card = (k, name, c) => `<button class="card city ${(S.city[t] || '') === k ? 'on' : ''}" aria-pressed="${(S.city[t] || '') === k}" data-act="city" data-t="${t}" data-id="${esc(k)}">${tile(k ? 'pin' : 'home', k ? '' : 'pu')}<span class="g"><b>${esc(name)}</b><small>${c}</small></span></button>`;
-  return `${FIND[t] ? `<input id="srch" type="search" data-t="${t}" placeholder="${FIND[t][0]}" aria-label="${FIND[t][0]}" value="${esc(S.q[t])}" style="margin-bottom:10px">` : ''}
+  const cs = cities(t), card = (k, name, c) => `<button class="card city ${(S.city[t] || '') === k ? 'on' : ''}" aria-pressed="${(S.city[t] || '') === k}" data-act="city" data-t="${t}" data-id="${esc(k)}">${tile(k ? 'pin' : 'home', k ? '' : 'pu')}<span class="g"><b>${esc(name)}</b><small>${c}</small></span></button>`;
+  return `${finder(t)}
   ${cs.length > 1 || S.city[t] ? `<div class="cities">${card('', 'Усі міста', byStatus(t).length)}${cs.map(c => card(c.k, c.name, c.n)).join('')}</div>` : ''}
   <div class="chips">${[['','Усі'], ...stOpts(t)].map(([k, l]) => `<button class="chip ${S.fil[t] === k ? 'on' : ''}" data-act="fil" data-t="${t}" data-id="${k}">${l}&nbsp; ${n(k)}</button>`).join('')}</div>
-  ${FIND[t] && S.d[t].length > 1 ? `<select id="sort" data-t="${t}" aria-label="Сортування" style="margin-bottom:12px">${SORT[t].map(([k, l]) => `<option value="${k}" ${(S.sort[t] || '') === k ? 'selected' : ''}>Сортування: ${l.toLowerCase()}</option>`).join('')}</select>` : ''}
+  ${S.d[t].length > 1 ? `<select id="sort" data-t="${t}" aria-label="Сортування" style="margin-bottom:12px">${SORT[t].map(([k, l]) => `<option value="${k}" ${(S.sort[t] || '') === k ? 'selected' : ''}>Сортування: ${l.toLowerCase()}</option>`).join('')}</select>` : ''}
   <div class="list" id="list">${items(t)}</div>`;
 }
 function payBadge(p){
@@ -372,24 +375,31 @@ function payBadge(p){
 }
 const payRow = p => { const d = p.date, half = (p.part || '').startsWith('split') && (p.part === 'split_14' ? 'частина 1 з 2' : 'частина 2 з 2');
   return `<button class="pr" ${p.m ? at('open', 'commissions', p.m.id) : `data-act="pay" data-id="${esc(p.c.id)}" data-v="${p.part}"`}><span class="g"><b>${esc(p.c?.full_name || 'Без кандидата')}</b><small>${esc([money(p.amount, p.cur), half, d && (p.status === 'paid' ? fDM(d) : (d < ymd(new Date()) ? 'мали виплатити ' : 'виплата ') + fDM(d))].filter(Boolean).join(' • '))}</small></span>${payBadge(p)}</button>`; };
+function payList(all = pays()){
+  const f = S.fil.commissions, groups = new Map(); for (const p of hits('commissions', all)) if (!f || p.status === f) groups.set(p.a, [...(groups.get(p.a) || []), p]);
+  const next = l => l.filter(p => p.status === 'expected' && p.date).map(p => p.date).sort()[0] || '9';
+  return ([...groups].sort((x, y) => next(x[1]) < next(y[1]) ? -1 : 1).map(([a, l]) => { const e = l.filter(p => p.status === 'expected'), n = next(l);
+    return `<div class="card"><div class="row" style="margin-bottom:6px">${tile('org', 'sk')}<span class="g"><h3>${esc(a?.name || 'Агенцію не вказано')}</h3>${e.length ? `<small class="mute">очікується ${money(total(e))}${n !== '9' ? ' • найближча ' + fDM(n) : ''}</small>` : ''}</span></div>${l.sort((x, y) => (x.date || '9') < (y.date || '9') ? -1 : 1).map(payRow).join('')}</div>`; }).join('') || nothing('commissions', all.length ? 'За цим фільтром нічого немає.' : 'Поки порожньо. Виплати з’являться, коли кандидат почне працювати.')) + `<button class="dash" data-act="add" data-t="commissions">${PLUS}${ADD.commissions}</button>`;
+}
+function agList(){
+  const l = [...hits('agencies', S.d.agencies)].sort((a, b) => (a.is_active === false) - (b.is_active === false) || uk(a.name, b.name));
+  return (l.map(CARD.agencies).join('') || nothing('agencies', 'Поки порожньо.')) + `<button class="dash" data-act="add" data-t="agencies">${PLUS}Додати агенцію</button>`;
+}
 function viewPays(){
   const all = pays(), exp = all.filter(p => p.status === 'expected'), mon = ymd(new Date()).slice(0, 7), inMon = p => (p.date || '').startsWith(mon);
   const got = total(all.filter(p => p.status === 'paid' && inMon(p))), soon = total(exp.filter(inMon)), g = S.goal, pc = x => Math.min(100, x / g * 100), f = S.fil.commissions;
-  const groups = new Map(); for (const p of all) if (!f || p.status === f) groups.set(p.a, [...(groups.get(p.a) || []), p]);
-  const next = l => l.filter(p => p.status === 'expected' && p.date).map(p => p.date).sort()[0] || '9';
   const hired = S.d.candidates.filter(c => c.status === 'hired' && !S.d.commissions.some(m => m.candidate_id === c.id)), noDate = hired.filter(c => !c.start_date), noTerms = hired.filter(c => c.start_date && !autoPays(c).length);
   const why = c => { const a = agOf(c); return !a ? 'Вкажи агенцію' : a.commission_amount != null && a.payout_condition === 'hourly' ? 'Погодинно: додай суму вручну' : `Додай умови агенції ${a.name}`; };
   return `<div class="card hero" style="padding:18px"><p class="mute">Очікується</p><b>${money(total(exp))}</b>
     ${g ? `<div class="bar" role="img" aria-label="Виплачено ${money(got)} з цілі ${money(g)}"><i style="width:${pc(got)}%"></i><i style="width:${Math.min(100 - pc(got), pc(soon))}%"></i></div><div class="row sp"><span class="small mute">Цього місяця виплачено ${money(got)} із ${money(g)}${soon ? `, ще чекаємо ${money(soon)}` : ''}</span><button class="linkb" style="flex:none" data-act="goal">Ціль</button></div>` : '<button class="linkb" style="margin:4px 0 -8px -4px" data-act="goal">Поставити ціль на місяць</button>'}</div>
   ${noDate.length || noTerms.length ? `<div class="card" style="margin-top:12px"><h3>Не вистачає даних</h3><p class="small mute" style="margin-top:4px">Без них виплату не порахувати.</p>${noDate.map(c => `<button class="pr" data-act="start" data-id="${esc(c.id)}"><span class="g"><b>${esc(c.full_name)}</b><small>Вкажи дату старту</small></span>${GO}</button>`).join('')}${noTerms.map(c => { const a = agOf(c), hr = a?.payout_condition === 'hourly' && a.commission_amount != null; return `<button class="pr" ${hr ? at('mkcom', 'candidates', c.id) : a ? at('open', 'agencies', a.id) : at('edit', 'candidates', c.id)}><span class="g"><b>${esc(c.full_name)}</b><small>${esc(why(c))}</small></span>${GO}</button>`; }).join('')}</div>` : ''}
   <div class="chips" style="margin-top:14px">${[['','Усі'], ...stOpts('commissions')].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="fil" data-t="commissions" data-id="${k}">${l}&nbsp; ${all.filter(p => !k || p.status === k).length}</button>`).join('')}</div>
-  <div class="list">${[...groups].sort((x, y) => next(x[1]) < next(y[1]) ? -1 : 1).map(([a, l]) => { const e = l.filter(p => p.status === 'expected'), n = next(l);
-    return `<div class="card"><div class="row" style="margin-bottom:6px">${tile('org', 'sk')}<span class="g"><h3>${esc(a?.name || 'Агенцію не вказано')}</h3>${e.length ? `<small class="mute">очікується ${money(total(e))}${n !== '9' ? ' • найближча ' + fDM(n) : ''}</small>` : ''}</span></div>${l.sort((x, y) => (x.date || '9') < (y.date || '9') ? -1 : 1).map(payRow).join('')}</div>`; }).join('') || `<div class="card empty">${all.length ? 'За цим фільтром нічого немає.' : 'Поки порожньо. Виплати з’являться, коли кандидат почне працювати.'}</div>`}<button class="dash" data-act="add" data-t="commissions">${PLUS}${ADD.commissions}</button></div>`;
+  ${finder('commissions')}<div class="list" id="list">${payList(all)}</div>`;
 }
 function viewCom(){
-  const ag = S.sub === 'agencies', l = [...S.d.agencies].sort((a, b) => (a.is_active === false) - (b.is_active === false) || a.name.localeCompare(b.name));
+  const ag = S.sub === 'agencies';
   return `<div class="seg" style="margin-top:0">${[['pay','Виплати'],['agencies','Агенції']].map(([k, n]) => `<button class="${S.sub === k ? 'on' : ''}" aria-pressed="${S.sub === k}" data-act="sub" data-id="${k}">${n}</button>`).join('')}</div>
-  ${ag ? `<div class="list">${l.map(CARD.agencies).join('') || '<div class="card empty">Поки порожньо.</div>'}<button class="dash" data-act="add" data-t="agencies">${PLUS}Додати агенцію</button></div>` : viewPays()}`;
+  ${ag ? `${finder('agencies')}<div class="list" id="list">${agList()}</div>` : viewPays()}`;
 }
 function viewHome(){
   const D = S.d, exp = total(expected()), mon = ymd(new Date()).slice(0, 7);
@@ -622,7 +632,7 @@ document.addEventListener('submit', async e => {
   try { await FORM[f.dataset.form](Object.fromEntries(new FormData(f)), f); } catch(x){ console.error(x); toast(errMsg(x), 4500); }
   S.busy = false; btn.disabled = false;
 });
-document.addEventListener('input', e => { if (e.target.id === 'srch'){ const t = e.target.dataset.t; S.q[t] = e.target.value; $('#list').innerHTML = items(t); } });
+document.addEventListener('input', e => { if (e.target.id === 'srch'){ const t = e.target.dataset.t; S.q[t] = e.target.value; $('#list').innerHTML = t === 'commissions' ? payList() : t === 'agencies' ? agList() : items(t); } });
 document.addEventListener('change', e => { if (e.target.id === 'sort'){ const t = e.target.dataset.t; S.sort[t] = e.target.value; $('#list').innerHTML = items(t); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 // Muse може щось додати, поки застосунок згорнуто
