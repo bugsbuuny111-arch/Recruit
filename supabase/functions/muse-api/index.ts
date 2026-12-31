@@ -21,10 +21,13 @@ async function sha256(s: string) {
   return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
-type F = "text" | "long" | "num" | "bool" | "id" | "time" | string[];
+type F = "text" | "long" | "num" | "day" | "link" | "bool" | "id" | "time" | string[];
 const SHARED = ["agencies", "vacancies"]; // спільні з командою
 const T: Record<string, { out: string; order: string; fields: Record<string, F>; req: string[]; write: string[] }> = {
-  agencies: { out: "id,name,owner_id", order: "name", fields: { name: "text" }, req: ["name"], write: ["POST"] },
+  agencies: {
+    out: "id,name,commission_amount,commission_amount_max,commission_type,payout_condition,payout_day,invoice_required,contact_name,contact_link,is_active,owner_id", order: "name",
+    fields: { name: "text", commission_amount: "num", commission_amount_max: "num", commission_type: ["netto", "gross"], payout_condition: ["14d", "30d", "split_14_30", "hourly"], payout_day: "day", invoice_required: "bool", contact_name: "text", contact_link: "link", is_active: "bool" },
+    req: ["name"], write: ["POST", "PATCH"] },
   vacancies: {
     out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,housing,housing_details,description,status,created_at,owner_id", order: "created_at",
     fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", housing: "bool", housing_details: "text", description: "long", status: ["active", "paused", "closed"] },
@@ -48,6 +51,8 @@ function clean(t: string, body: Row, create: boolean): Row {
     if (v === null || v === "") { if (d.req.includes(k) || Array.isArray(f) || f === "bool") throw new Bad(400, k + " не може бути порожнім"); o[k] = null; continue; }
     if (Array.isArray(f)) { if (!f.includes(v)) throw new Bad(400, `${k}: ${f.join(" | ")}`); o[k] = v; }
     else if (f === "num") { const n = Number(v); if (!isFinite(n) || n < 0) throw new Bad(400, k + " має бути числом"); o[k] = n; }
+    else if (f === "day") { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 31) throw new Bad(400, k + " має бути числом від 1 до 31"); o[k] = n; }
+    else if (f === "link") { const s = String(v).trim().slice(0, 500); if (!/^(https?|viber|tg):\/\//i.test(s)) throw new Bad(400, k + " має починатися з https://, viber:// або tg://"); o[k] = s; }
     else if (f === "bool") { if (typeof v !== "boolean") throw new Bad(400, k + ": true | false"); o[k] = v; }
     else if (f === "id") { if (!UUID.test(String(v))) throw new Bad(400, k + " має бути id"); o[k] = v; }
     else if (f === "time") { const n = Date.parse(String(v)); if (isNaN(n)) throw new Bad(400, k + " має бути ISO 8601, напр. 2027-01-05T18:00:00+01:00"); o[k] = new Date(n).toISOString(); }
