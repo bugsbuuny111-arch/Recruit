@@ -96,7 +96,6 @@ details.more{margin-top:14px}details.more summary{min-height:44px;display:flex;a
 .splash{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:24px}.mark.big{width:92px;height:92px;margin:0 auto 16px}
 .ov{position:fixed;inset:0;z-index:20;background:rgba(35,45,75,.4);-webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);display:flex;align-items:flex-end;justify-content:center}
 .sheet{width:100%;max-width:560px;max-height:92dvh;overflow:auto;background:linear-gradient(180deg,#eef3fe,#dfe7fa 55%,#d9e8f4);border-top:1px solid #fff;border-radius:32px 32px 0 0;padding:10px 16px var(--end);box-shadow:0 -10px 40px rgba(30,45,100,.25);animation:up .28s cubic-bezier(.2,.9,.3,1)}
-.sheet.d{padding-bottom:calc(var(--nav) + 88px)}body:has(.sheet.d) .tabs{z-index:25}
 @keyframes up{from{transform:translateY(40px);opacity:.4}}
 .grab{width:44px;height:5px;border-radius:3px;background:rgba(60,75,115,.35);margin:0 auto 12px}
 .hd{display:flex;gap:12px;align-items:center;margin-bottom:10px}.hd div{flex:1}.hd p{color:var(--mute);font-size:14px;margin-top:2px}
@@ -172,7 +171,11 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{ vacancies:'active', candidates:'', publications:'planned', commissions:'expected' }, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[] };
+
+// Чистий вигляд при кожному вході, виході чи переході з прикладів: чужий пошук і фільтри не переносяться
+const resetView = () => { S.q = {}; S.city = {}; S.sort = {}; S.fil = Object.fromEntries(TABLES.map(t => [t, ''])); S.tab = 'home'; S.sub = 'pay'; S.more = false; };
+resetView();
 
 let tt; const toast = (m, ms = 2800) => { const t = $('#toast'); t.textContent = m; t.classList.add('on'); clearTimeout(tt); tt = setTimeout(() => t.classList.remove('on'), ms); };
 function errMsg(e){
@@ -479,8 +482,10 @@ function render(){
 }
 
 // ───── Аркуші ─────
-function sheet(title, html, o = {}){ $('#ovl').innerHTML = `<div class="ov"><div class="sheet ${o.det ? 'd' : ''}" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><div class="hd">${o.icon || ''}<div><h2>${esc(title)}</h2>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}</div><button class="icon" data-act="close" aria-label="Закрити">${oi(I.x)}</button></div>${html}</div></div>`; }
-const close = () => { $('#ovl').innerHTML = ''; };
+let newKey = ''; // щойно створений ключ, лише поки відкрите його вікно
+const MASK = 'rk_' + '•'.repeat(24);
+function sheet(title, html, o = {}){ $('#ovl').innerHTML = `<div class="ov"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title)}"><div class="grab"></div><div class="hd">${o.icon || ''}<div><h2>${esc(title)}</h2>${o.sub ? `<p>${esc(o.sub)}</p>` : ''}</div><button class="icon" data-act="close" aria-label="Закрити">${oi(I.x)}</button></div>${html}</div></div>`; }
+const close = () => { newKey = ''; $('#ovl').innerHTML = ''; };
 function field(f, x){
   if (Array.isArray(f[0])) return `<div class="two">${f.map(y => `<div>${field(y, x)}</div>`).join('')}</div>`;
   const [k, l, ty, rq, op] = f, v = k === 'consent' ? !!x.consent_at : x[k], id = 'f_' + k, r = rq ? 'required' : '';
@@ -510,7 +515,7 @@ function openSheet(t, id){
   const ag = dr('org', 'sk', 'Агенція', by('agencies', x.agency_id)?.name), vac = by('vacancies', x.vacancy_id), nt = dr('doc', 'sk', 'Нотатки', x.notes), own = who(x) && dr('users', 'pu', 'Додано', who(x));
   if (t === 'agencies'){
     const p = digits(x.phone), u = chatUrl(x.contact_link), go = [u && L('chat', u, 'Написати', '', 1), p && L('phone', 'tel:' + p, 'Подзвонити', u ? 'ghost a' : ''), x.email && L('mail', 'mailto:' + encodeURIComponent(x.email).replace('%40', '@'), 'Email', 'ghost a')].filter(Boolean);
-    return sheet(x.name, `${go.length ? `<div class="acts">${go.join('')}</div>` : ''}<form data-form="save" data-t="agencies" data-id="${esc(id)}">${FORMS.agencies.f().map(f => field(f, x)).join('')}<div class="acts" style="margin-top:18px"><button class="btn full">Зберегти</button></div></form>${mine(x) ? `<div class="acts">${A('del', 'bin', 'Видалити', 'danger full')}</div>` : ''}`, { icon:tile('org', 'sk', 1), sub:who(x) ? 'Додано: ' + who(x) : x.created_at && 'Створено ' + fD(ymd(new Date(x.created_at))), det:1 });
+    return sheet(x.name, `${go.length ? `<div class="acts">${go.join('')}</div>` : ''}<form data-form="save" data-t="agencies" data-id="${esc(id)}">${FORMS.agencies.f().map(f => field(f, x)).join('')}<div class="acts" style="margin-top:18px"><button class="btn full">Зберегти</button></div></form>${mine(x) ? `<div class="acts">${A('del', 'bin', 'Видалити', 'danger full')}</div>` : ''}`, { icon:tile('org', 'sk', 1), sub:who(x) ? 'Додано: ' + who(x) : x.created_at && 'Створено ' + fD(ymd(new Date(x.created_at))) });
   }
   let title, icon, r = [], a = [], extra = '';
   if (t === 'vacancies'){ title = x.title; icon = jobTile(x, 1); r = [dr('pin', '', 'Місто', x.city), dr('zl', 'gr', 'Ставка', rate(x)), dr('clock', 'pu', 'Графік', x.schedule), dr('house', 'or', 'Житло', x.housing ? x.housing_details || 'Надається' : 'Немає'), ag, dr('doc', 'sk', 'Опис', x.description), own]; a = [A('mkpost', 'mega', 'Створити пост'), A('mkcand', 'add', 'Додати кандидата', 'ghost a')]; }
@@ -524,7 +529,7 @@ function openSheet(t, id){
   const o = ST[t] ? stOpts(t) : [], cls = o.length > 3 ? 'chip' : '';
   const st = o.length ? `<div class="${cls ? 'chips' : 'seg'}">${o.map(([k, l]) => `<button class="${cls} ${x.status === k ? 'on' : ''}" aria-pressed="${x.status === k}" ${at('st', t, id)} data-v="${k}">${l}</button>`).join('')}</div>` : '';
   r = r.filter(Boolean).join('');
-  sheet(title, `${st}${r ? `<div class="card det">${r}</div>` : ''}${extra}${a.length ? `<div class="acts">${a.join('')}</div>` : ''}<div class="acts">${A('edit', 'pen', 'Редагувати', 'ghost full')}${mine(x) ? A('del', 'bin', 'Видалити', 'danger full') : ''}</div>`, { icon, sub:x.created_at && 'Створено ' + fD(ymd(new Date(x.created_at))), det:1 });
+  sheet(title, `${st}${r ? `<div class="card det">${r}</div>` : ''}${extra}${a.length ? `<div class="acts">${a.join('')}</div>` : ''}<div class="acts">${A('edit', 'pen', 'Редагувати', 'ghost full')}${mine(x) ? A('del', 'bin', 'Видалити', 'danger full') : ''}</div>`, { icon, sub:x.created_at && 'Створено ' + fD(ymd(new Date(x.created_at))) });
   $('#ovl .chip.on')?.scrollIntoView({ block:'nearest', inline:'center' });
 }
 // Порівнюємо останні 9 цифр, тож +48 і пробіли не заважають
@@ -567,7 +572,7 @@ function settings(){
   const k = S.keys, h = x => `<div class="sec"><h3>${x}</h3></div>`;
   sheet('Налаштування', `${S.team.length > 1 ? `${h('Спільна робота')}<div class="card"><p class="small mute">Разом із: ${esc(S.team.filter(m => m.user_id !== S.user.id).map(m => m.display_name).join(', '))}. Вакансії та агенції спільні. Кандидати, пости й комісії в кожного свої.</p><form data-form="me"><label class="f" for="mn">Моє ім’я для партнера</label><div class="row"><input id="mn" name="name" required maxlength="40" value="${esc(S.team.find(m => m.user_id === S.user.id)?.display_name)}"><button class="btn">OK</button></div></form></div>` : ''}
   ${h('Muse')}<div class="card"><p class="small mute">Muse бачить вакансії, пости, комісії та кандидатів без прізвищ, контактів і нотаток. Видаляти він нічого не може.</p>
-  ${k.map(x => `<div class="row" style="margin-top:12px">${tile('key', 'pu')}<span class="g">${esc(x.name)} · <code>${esc(x.prefix)}…</code><br><small class="mute">${x.last_used_at ? 'використано ' + fDT(x.last_used_at) : 'ще не використовувався'}</small></span><button class="linkb" data-act="revoke" data-id="${esc(x.id)}">Відкликати</button></div>`).join('')}
+  ${k.map(x => `<div class="row" style="margin-top:12px">${tile('key', 'pu')}<span class="g">${esc(x.name)} · <span class="mute">••••••••</span><br><small class="mute">створено ${fDay(x.created_at)} • ${x.last_used_at ? 'використано ' + fDT(x.last_used_at) : 'ще не використовувався'}</small></span><button class="linkb" data-act="revoke" data-id="${esc(x.id)}">Відкликати</button></div>`).join('')}
   ${S.demo ? '<p class="small" style="margin-top:8px">Ключ можна створити після входу.</p>' : `<button class="btn ghost a w" style="margin-top:14px" data-act="newkey">${F.key}Створити ключ для Muse</button>`}</div>
   ${h('Копія даних')}<div class="card"><p class="small mute">Збережи запасну копію на телефон або в хмару. У файлі є телефони кандидатів, тож не пересилай його стороннім.</p><button class="btn ghost a w" data-act="backup">${F.doc}Усі дані одним файлом</button><button class="btn ghost a w" data-act="csv">${F.users}Кандидати для Excel</button></div>
   ${S.demo ? '' : `${h('Акаунт')}<div class="card"><p class="mute">${esc(S.user?.email)}</p><button class="btn ghost w" data-act="out">Вийти</button></div>`}`);
@@ -593,8 +598,8 @@ const savedGoal = () => { try { return Number(localStorage.getItem('goal')) || 0
 S.goal = savedGoal();
 const ACT = {
   auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
-  demo:() => { S.q = {}; S.city = {}; S.demo = true; S.tab = 'home'; S.sub = 'pay'; demoData(); render(); },
-  exitDemo:() => { S.q = {}; S.city = {}; S.demo = false; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  demo:() => { resetView(); S.demo = true; demoData(); render(); },
+  exitDemo:() => { resetView(); S.demo = false; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
   go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
@@ -626,13 +631,15 @@ const ACT = {
   gcopy:b => copy(giveText(by('candidates', b.dataset.id))),
   share:async b => { const text = giveText(by('candidates', b.dataset.id)); if (!navigator.share) return copy(text); try { await navigator.share({ text }); } catch(e){ if (e.name !== 'AbortError') throw e; } },
   giveOk:async b => { const c = by('candidates', b.dataset.id); await save('candidates', c.id, stamp('candidates', { status:'submitted' }, c)); close(); render(); toast('Кандидата передано'); },
+  keyCopy:() => copy(newKey), keyShow:b => { const e = $('#kv'), on = e.textContent === MASK; e.textContent = on ? newKey : MASK; b.textContent = on ? 'Сховати' : 'Показати'; },
   copyEl:b => copy($(b.dataset.id).textContent),
   settings:async () => { await loadKeys(); settings(); },
   newkey:async () => {
     const key = 'rk_' + hex(crypto.getRandomValues(new Uint8Array(24))), h = hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(key)));
     await q(S.sb.from('api_keys').insert({ name:'Muse', prefix:key.slice(0, 9), key_hash:h }));
     const doc = new URL('muse.md', location.href.split(/[?#]/)[0]).href;
-    sheet('Ключ для Muse', `<div class="banner"><span>Скопіюй зараз. Повністю ключ більше не покажеться.</span></div><div class="txt key" id="kv">${key}</div><button class="btn w" data-act="copyEl" data-id="#kv">Скопіювати ключ</button>
+    newKey = key;
+    sheet('Ключ для Muse', `<div class="banner"><span>Скопіюй зараз. Повністю ключ більше не покажеться.</span></div><div class="txt key" id="kv">${MASK}</div><div class="acts"><button class="btn" data-act="keyCopy">Скопіювати ключ</button><button class="btn ghost a" data-act="keyShow">Показати</button></div>
     <div class="sec"><h3>Як підключити</h3></div><ol class="small" style="padding-left:18px;margin:0"><li>У Muse відкрий налаштування конекторів і додай свій.</li><li>Збережи ключ як облікові дані з назвою <b>REKRUT_API_KEY</b>.</li><li>Надішли Muse це повідомлення:</li></ol>
     <div class="txt" id="km">Підключи мій застосунок «Rekrutacja». Прочитай інструкцію: ${esc(doc)} і використовуй ключ з облікових даних REKRUT_API_KEY як Bearer token.</div><button class="btn ghost w" data-act="copyEl" data-id="#km">Скопіювати повідомлення</button><p class="small mute" style="margin-top:12px">Не надсилай ключ у чатах. Якщо він десь засвітився, відклич його й створи новий.</p>`);
   },
@@ -702,7 +709,7 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || $('#ovl').innerHTML) return; try { await loadAll(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
 
 async function enter(){
-  S.loading = true; S.err = ''; render();
+  resetView(); S.loading = true; S.err = ''; render();
   try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; } } catch(e){ console.error(e); S.err = errMsg(e); }
   S.loading = false; render();
 }
