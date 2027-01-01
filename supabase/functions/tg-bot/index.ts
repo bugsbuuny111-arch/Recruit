@@ -168,7 +168,7 @@ async function send() {
     const u = { tg_id: m.tg_id, lang: m.lang, data: {} }, x = t(u), v = all.find((y) => y.id === m.vacancy_id), head = `${MARK} <b>${x.from}</b> (${esc(cfg?.admin_name)})`;
     try {
       if (!m.body && !v) { await done(m.id, "fail"); continue; } // вакансію встигли закрити
-      await say(m.tg_id, `${head}\n\n${m.body ? esc(m.body) : x.offer}\n\n<i>${x.answer}</i>`);
+      await say(m.tg_id, `${head}\n\n${m.ask ? x.askphone : m.body ? esc(m.body) : x.offer}\n\n<i>${x.answer}</i>`, undefined, m.ask ? { reply_markup: { keyboard: [[{ text: x.send, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } } : {});
       if (v) await sendCard(u, v, all).catch((e) => console.error("offer", (e as Error).message)); // текст уже дійшов, удруге не шлемо
       await done(m.id); await wait(60);
     } catch (e) {
@@ -184,6 +184,7 @@ async function hear(u: Any, msg: Any): Promise<unknown> {
   const x = t(u), own = msg.contact?.user_id === u.tg_id && msg.contact.phone_number, body = String(msg.text || (own ? "📱 +" + String(own).replace(/\D/g, "") : "")).trim();
   const r = must(await sb.rpc("bot_hear", { p_tg: u.tg_id, p_body: body || null }));
   if (r === "none") return null;
+  if (own && r !== "limit") { await save(u, { phone: "+" + String(own).replace(/\D/g, "") }); return say(u.tg_id, x.passed, undefined, { reply_markup: { remove_keyboard: true } }); }
   return r === "ask" ? say(u.tg_id, x.onlytext) : r === "limit" ? say(u.tg_id, x.slow) : r === "first" ? say(u.tg_id, x.passed) : true;
 }
 async function results(u: Any, from = 0) {

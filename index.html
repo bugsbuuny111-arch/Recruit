@@ -298,7 +298,7 @@ function demoTerms(){
 function demoData(){
   const ago = h => new Date(Date.now() - h * 36e5).toISOString(), P = (id, name, candidate_id, w, unread = 0, m = []) => ({ id, name, candidate_id, lang:'uk', unread, msgs:m, last_text:m.at(-1)?.body, last_dir:m.at(-1)?.dir, last_at:m.at(-1)?.created_at, wants:w.map(([city, kind, h, o], i) => ({ id:id + i, city, key:city.toLowerCase(), kind, created_at:ago(h), ...o })) });
   S.seen = ''; setPeople([
-    P('b1', null, null, [['Лодзь', 'store', 1, { housing:true }]]),
+    { ...P('b1', null, null, [['Лодзь', 'store', 1, { housing:true }]]), username:'example_user' },
     P('b2', null, null, [['Лодзь', '', 300, { pair:true }]], 1, [{ id:'m1', dir:'out', body:'Добрий день! Коли готові почати?', created_at:ago(3), sent_at:ago(3) }, { id:'m2', dir:'in', body:'З понеділка. А житло є?', created_at:ago(.5) }]),
     P('b3', 'Кандидатка Восьма', 'c7', []), P('b4', null, null, [['Познань', 'prod', 400]]), P('b5', null, null, [['', '', 500]])]);
   S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2', created_at:new Date(Date.now() - 2 * 36e5).toISOString() }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
@@ -698,6 +698,13 @@ function botCity(key){
   const l = S.people.filter(p => p.wants.some(w => w.key === key)), c = S.subs.find(s => s.key === key);
   sheet(anyCity(c?.city), `<div class="card">${l.map(p => { const w = p.wants.find(w => w.key === key); return `<button class="pr" data-act="chat" data-id="${esc(p.id)}">${tile(p.last_at ? 'chat' : 'man', p.last_at ? '' : 'or')}<span class="g"><b>${esc(pName(p))}</b><small>${esc([WORK[w.kind] || 'будь-яка робота', w.housing && 'з житлом', w.pair && 'для пари', 'з ' + new Date(w.created_at).toLocaleDateString('uk-UA', { day:'numeric', month:'short' })].filter(Boolean).join(' • '))}</small></span>${unr(p.unread)}${GO}</button>`; }).join('') || '<p class="mute">Тут уже ніхто не чекає.</p>'}</div>${botBack}`, { sub:'Чекають на роботу' });
 }
+// Особистий чат у Telegram: за @іменем або за номером, яким людина поділилася
+const HELLO = { uk:(b, c) => `Добрий день! Ви шукали роботу${c ? ' (' + c + ')' : ''} через бота ${b}. Я рекрутер, можу допомогти.`, pl:(b, c) => `Dzień dobry! Szukasz pracy${c ? ' (' + c + ')' : ''} przez bota ${b}. Jestem z rekrutacji i mogę pomóc.`, ru:(b, c) => `Здравствуйте! Вы искали работу${c ? ' (' + c + ')' : ''} через бота ${b}. Я рекрутер, могу помочь.`, en:(b, c) => `Hello! You were looking for a job${c ? ' (' + c + ')' : ''} via the bot ${b}. I am a recruiter and can help.` };
+const cityList = p => [...new Set(p.wants.map(w => w.city).filter(Boolean))].join(', ');
+function direct(p){
+  const n = digits(p.phone), to = /^[A-Za-z0-9_]{3,40}$/.test(p.username || '') ? p.username : n ? '+' + n.replace(/^\+/, '') : '';
+  return to && `https://t.me/${to}?text=${encodeURIComponent((HELLO[p.lang] || HELLO.uk)(S.bot?.username ? '@' + S.bot.username : 'в Telegram', cityList(p)))}`;
+}
 // Листування через бота. Заготовка мовою, яку людина вибрала в боті
 const HI = { uk:c => `Добрий день! Ви шукаєте роботу${c ? ': ' + c : ''}. Підкажіть, будь ласка, як вас звати, коли готові почати, який є досвід і чи потрібне житло?`, pl:c => `Dzień dobry! Szukasz pracy${c ? ': ' + c : ''}. Napisz, proszę, jak masz na imię, kiedy możesz zacząć, jakie masz doświadczenie i czy potrzebujesz zakwaterowania?`, ru:c => `Здравствуйте! Вы ищете работу${c ? ': ' + c : ''}. Подскажите, пожалуйста, как вас зовут, когда готовы начать, какой есть опыт и нужно ли жильё?`, en:c => `Hello! You are looking for a job${c ? ': ' + c : ''}. Could you tell me your name, when you can start, what experience you have and whether you need housing?` };
 const LNG = { uk:'українська', pl:'польська', ru:'російська', en:'англійська' };
@@ -708,18 +715,19 @@ async function chatLoad(){
   const l = S.demo ? p.msgs : await q(S.sb.rpc('bot_chat', { p_chat:id })), el = $('#msgs'); if (!el || S.chat !== id) return;
   const h = l.map(msgHtml).join('') || '<p class="small mute" style="padding:8px 4px">Ще не писали. Людина отримає повідомлення від бота й зможе відповісти прямо там.</p>';
   if (el.dataset.h !== h){ el.innerHTML = el.dataset.h = h; el.scrollTop = el.scrollHeight; }
+  if (!S.demo && !direct(p) && /^📱/.test(l.at(-1)?.body || '')){ await loadNews(); if (S.chat === id && direct(person(id)) && !$('#cm').value.trim()) return chatOpen(id); }
   const m = l.at(-1); p.unread = 0; if (m) Object.assign(p, { last_text:m.body, last_dir:m.dir, last_at:m.created_at }); appBadge();
 }
 async function chatOpen(id){
   const p = person(id); if (!p) return toast('Ця людина вимкнула сповіщення або видалила дані.');
   const vs = S.d.vacancies.filter(v => v.status === 'active' && v.in_bot), c = p.candidate_id && by('candidates', p.candidate_id);
-  S.chat = id;
-  sheet(pName(p), `${p.wants.length ? `<p class="small" style="margin-bottom:8px"><b>Шукає:</b> ${esc(p.wants.map(wantText).join('; '))}</p>` : ''}${LNG[p.lang] && p.lang !== 'uk' ? `<p class="small mute" style="margin-bottom:8px">Мова людини: ${LNG[p.lang]}. Бот не перекладає повідомлення.</p>` : ''}
+  S.chat = id; const u = direct(p);
+  sheet(pName(p), `${u ? `<a class="btn w" style="margin:0 0 12px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">${F.send}Написати особисто в Telegram</a>` : `<div class="banner info"><span>У людини немає імені в Telegram, тож відкрити чат не можна. Бот може попросити номер.</span><button class="linkb" data-act="askPhone" data-id="${esc(id)}">Попросити</button></div>`}${p.wants.length ? `<p class="small" style="margin-bottom:8px"><b>Шукає:</b> ${esc(p.wants.map(wantText).join('; '))}</p>` : ''}${LNG[p.lang] && p.lang !== 'uk' ? `<p class="small mute" style="margin-bottom:8px">Мова людини: ${LNG[p.lang]}. Бот не перекладає повідомлення.</p>` : ''}
   <div class="msgs" id="msgs" aria-live="polite"><p class="small mute">Завантажую…</p></div>
-  <form data-form="chat" data-id="${esc(id)}"><label class="f" for="cm">Повідомлення</label><textarea id="cm" name="body" maxlength="2000" style="min-height:88px"></textarea><button type="button" class="linkb" data-act="chatHi" data-id="${esc(id)}">Запитати деталі</button>
+  <form data-form="chat" data-id="${esc(id)}"><label class="f" for="cm">Повідомлення від бота</label><textarea id="cm" name="body" maxlength="2000" style="min-height:88px"></textarea><button type="button" class="linkb" data-act="chatHi" data-id="${esc(id)}">Запитати деталі</button>
   <label class="f" for="cv" style="margin-top:4px">Запропонувати вакансію</label><select id="cv" name="vacancy"><option value="">Не додавати</option>${vs.map(v => `<option value="${esc(v.id)}">${esc([v.title, v.city].filter(Boolean).join(', '))}</option>`).join('')}</select>
-  <button class="btn w" style="margin-top:14px">${F.send}Надіслати в Telegram</button></form>
-  <div class="acts">${c ? `<button class="btn ghost a full" ${at('open', 'candidates', c.id)}>${F.man}Картка кандидата</button>` : ''}<button class="btn ghost full" data-act="botSheet">Назад до бота</button></div>`, { icon:tile('chat', 'tgc', 1), sub:'Через Telegram-бота' });
+  <button class="btn ghost a w" style="margin-top:14px">${F.chat}Надіслати через бота</button></form>
+  <div class="acts">${c ? `<button class="btn ghost a full" ${at('open', 'candidates', c.id)}>${F.man}Картка кандидата</button>` : ''}<button class="btn ghost full" data-act="botSheet">Назад до бота</button></div>`, { icon:tile('chat', 'tgc', 1), sub:p.username ? '@' + p.username : p.phone || 'З Telegram-бота' });
   await chatLoad(); if (S.tab === 'home') render();
 }
 const DEF = { vacancies:{ status:'active', rate_type:'netto', in_bot:true }, candidates:{ status:'new' }, publications:{ status:'planned' }, conversations:{ status:'new' }, commissions:{ status:'expected' }, agencies:{ commission_type:'netto', is_active:true } };
@@ -1054,7 +1062,8 @@ const ACT = {
     if (b?.dataset.id === 'home') render(); else settings(); await q(S.sb.rpc('push_test')); toast('Увімкнено. Зараз прийде пробне сповіщення.');
   },
   botList:b => botList(b.dataset.id), botCity:b => botCity(b.dataset.id), chat:b => chatOpen(b.dataset.id),
-  chatHi:b => { const p = person(b.dataset.id), t = $('#cm'); if (t.value.trim()) return toast('Спершу зітри те, що вже написано.'); t.value = (HI[p?.lang] || HI.uk)([...new Set((p?.wants || []).map(w => w.city).filter(Boolean))].join(', ')); t.focus(); },
+  askPhone:async b => { if (S.demo) return toast('Це приклад, нічого не надіслано'); await q(S.sb.rpc('bot_ask_phone', { p_chat:b.dataset.id })); b.disabled = true; await chatLoad(); toast('Бот просить номер. Коли людина поділиться, з’явиться кнопка чату.', 4500); },
+  chatHi:b => { const p = person(b.dataset.id), t = $('#cm'); if (t.value.trim()) return toast('Спершу зітри те, що вже написано.'); t.value = (HI[p?.lang] || HI.uk)(p ? cityList(p) : ''); t.focus(); },
   botCopy:b => copy(b.dataset.id),
   pushTest:async () => { await q(S.sb.rpc('push_test')); toast('Надіслано. Прийде за кілька секунд.'); },
   pushOff:async () => { await pushOff(); settings(); toast('Сповіщення вимкнено'); },
