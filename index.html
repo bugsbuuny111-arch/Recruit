@@ -109,6 +109,11 @@ details.more{margin-top:14px}details.more summary{min-height:44px;display:flex;a
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.acts .btn{padding:0 5px;font-size:15px;gap:6px;letter-spacing:-.3px}.acts .btn:only-child,.acts .btn.full{grid-column:1/-1}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav) + 84px);transform:translateX(-50%);z-index:30;background:#1b2542;color:#fff;border-radius:18px;padding:11px 17px;font-size:14.5px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+/* Акаунт Facebook на головній */
+.fb{display:flex;align-items:center;gap:10px;min-height:54px;max-width:56%;padding:5px 14px 5px 6px;border-radius:27px;background:rgba(255,255,255,.66);border:1px solid var(--line);box-shadow:var(--hi);text-align:left;color:var(--ink);cursor:pointer;flex:none}
+.fb b,.fb small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fb b{font-size:15px;line-height:1.25}.fb small{font-size:12.5px;color:var(--mute)}
+.fa{position:relative;width:42px;height:42px;border-radius:50%;background:linear-gradient(145deg,#5f8bf2,#3f63d8);color:#fff;font-weight:700;font-size:15px;display:grid;place-items:center;flex:none}.fa svg{width:100%;height:100%}
+.fa i{position:absolute;right:-3px;bottom:-3px;width:19px;height:19px;border-radius:50%;background:#1877f2;border:2px solid #fff}.fa.big{width:58px;height:58px;font-size:20px}.fa.big i{width:25px;height:25px}.fa.no,.tile.fbt{background:#1877f2}
 @media (max-width:350px){.tab span{font-size:10.5px}.brand b{font-size:20px}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
@@ -177,7 +182,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, fb:null };
 
 // Чистий вигляд при кожному вході, виході чи переході з прикладів: чужий пошук і фільтри не переносяться
 const resetView = () => { S.q = {}; S.city = {}; S.sort = {}; S.fil = Object.fromEntries(TABLES.map(t => [t, ''])); S.tab = 'home'; S.sub = 'pay'; S.pub = 'posts'; S.more = false; S.lead = ''; S.src = ''; S.grp = 'stage'; S.fold = {}; };
@@ -249,8 +254,8 @@ const expected = () => pays().filter(p => p.status === 'expected');
 // ───── Дані ─────
 async function loadAll(){
   if (S.demo) return;
-  const [team, apps, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), q(S.sb.from('applications').select('id,candidate_id,vacancy_id,created_at').order('created_at', { ascending:false })), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
-  S.team = team; S.apps = apps;
+  const [team, apps, fb, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), q(S.sb.from('applications').select('id,candidate_id,vacancy_id,created_at').order('created_at', { ascending:false })), q(S.sb.from('fb_accounts').select('*').maybeSingle()), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
+  S.team = team; S.apps = apps; S.fb = fb;
   TABLES.forEach((t, i) => S.d[t] = r[i]);
 }
 async function save(t, id, o){
@@ -281,6 +286,7 @@ function demoTerms(){
 function demoData(){
   S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2' }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
   S.team = [{ user_id:'me', display_name:'Я' }, { user_id:'u2', display_name:'Партнерка' }];
+  S.fb = { name:'Олена Приклад', url:'https://www.facebook.com/', friends:1240, group_count:24, note:'Не більше 5 постів на день.', updated_at:new Date().toISOString() };
   const now = Date.now(), iso = h => new Date(now + h*36e5).toISOString(), day = n => ymd(new Date(now + n*864e5));
   S.d = {
     agencies:[
@@ -326,6 +332,7 @@ const ic = (d, x = '') => `<svg viewBox="0 0 24 24" aria-hidden="true">${d ? `<p
 const F = {
   home:ic('M12 3 2.500 11H5v9a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1v-9h2.500z'),
   case:ic('M9 3h6a2 2 0 0 1 2 2v2h3a2 2 0 0 1 2 2v3.500H2V9a2 2 0 0 1 2-2h3V5a2 2 0 0 1 2-2zm0 4h6V5H9zM2 14h8v1.500h4V14h8v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2z'),
+  fb:ic('M13.600 21v-7.600h2.500l.4-3h-2.900V8.600c0-.9.3-1.400 1.500-1.400h1.500V4.500c-.3 0-1.200-.1-2.200-.1-2.200 0-3.700 1.300-3.700 3.800v2.200H8.200v3h2.500V21z'),
   users:ic('M1.500 19.500c0-3.600 3-6 7-6s7 2.400 7 6zM17 13.200c3.300 0 5.500 2 5.500 5v1.300h-5.200c0-2.400-.9-4.600-2.400-6 .6-.2 1.300-.3 2.100-.3z','<circle cx="8.500" cy="8" r="3.700"/><circle cx="17" cy="9" r="2.900"/>'),
   doc:ic('M6 2h9l4 4v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zm1.500 7v1.800h8V9zm0 4v1.800h8V13zm0 4v1.800h5V17z'),
   zl:ic('','<circle cx="12" cy="12" r="10"/><text x="12" y="15.800" text-anchor="middle" font-size="10.500" font-weight="700" font-family="Inter,Roboto,sans-serif" fill="var(--z,#fff)">zł</text>'),
@@ -568,7 +575,7 @@ function render(){
   else { const com = S.tab === 'commissions', ag = com && S.sub === 'agencies', talks = S.tab === 'publications' && S.pub === 'talks', t = talks ? ['', 'Розмови', '', 'Кому відповів Muse'] : ag ? ['', 'Агенції', '', 'Умови комісії та контакти'] : TABS.find(x => x[0] === S.tab), home = S.tab === 'home', d = new Date().toLocaleDateString('uk-UA', { weekday:'long', day:'numeric', month:'long' });
     h = `<div class="wrap"><div class="brand"><img class="mark" src="rekrutacja-c-192.png" alt="" width="46" height="46"><b>Rekrutacja<i>.</i></b><button class="icon" data-act="settings" aria-label="Налаштування">${oi(I.gear)}</button></div>
     ${S.demo ? `<div class="banner"><span>Це приклади, нічого не зберігається.</span><button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}
-    <div class="top"><div><h1>${t[1]}</h1><p>${home ? d[0].toUpperCase() + d.slice(1) : t[3]}</p></div>${home ? '' : `<button class="btn" data-act="add" data-t="${ag ? 'agencies' : talks ? 'conversations' : S.tab}">${PLUS}Додати</button>`}</div>
+    <div class="top" ${home ? 'style="align-items:center"' : ''}><div><h1>${t[1]}</h1><p>${home ? d[0].toUpperCase() + d.slice(1) : t[3]}</p></div>${home ? fbChip() : `<button class="btn" data-act="add" data-t="${ag ? 'agencies' : talks ? 'conversations' : S.tab}">${PLUS}Додати</button>`}</div>
     <main>${home ? viewHome() : com ? viewCom() : S.tab === 'publications' ? viewPub() : viewList(S.tab)}</main></div>
     <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}<span>${x[1]}</span></button>`).join('')}</nav>`; }
   $('#app').innerHTML = h;
@@ -588,9 +595,21 @@ function field(f, x){
   const lab = `<label class="f" for="${id}">${l}${rq ? '' : ''}</label>`;
   if (ty === 'sel') return `${lab}<select id="${id}" name="${k}" ${r}>${rq && x[k] ? '' : `<option value="">${rq ? 'Обери' : 'Не вказано'}</option>`}${op.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('')}</select>`;
   if (ty === 'area') return `${lab}<textarea id="${id}" name="${k}" maxlength="${k === 'details' ? 3000 : 5000}">${esc(v)}</textarea>${k === 'post_text' ? '<button type="button" class="linkb" data-act="gen">Скласти текст із вакансії</button>' : ''}`;
-  const a = ty === 'num' ? 'type="number" min="0" step="0.01" inputmode="decimal"' : ty === 'day' ? 'type="number" min="1" max="31" step="1" inputmode="numeric"' : ty === 'dt' ? 'type="datetime-local"' : `type="${ty}" maxlength="500"`;
+  const a = ty === 'num' ? 'type="number" min="0" step="0.01" inputmode="decimal"' : ty === 'int' ? 'type="number" min="0" max="100000" step="1" inputmode="numeric"' : ty === 'day' ? 'type="number" min="1" max="31" step="1" inputmode="numeric"' : ty === 'dt' ? 'type="datetime-local"' : `type="${ty}" maxlength="500"`;
   return `${lab}<input id="${id}" name="${k}" ${a} ${r} value="${esc(ty === 'dt' ? localDT(v) : v)}">`;
 }
+// ───── Акаунт Facebook: лише картка, заповнена вручну. Пароль не питаємо й не зберігаємо ─────
+const fbAva = (x, big = '') => `<span class="fa ${big}" aria-hidden="true">${esc(initials(x.name))}<i>${F.fb}</i></span>`;
+const fbName = n => { const [a, b] = n.trim().split(/\s+/); return b ? `${a} ${[...b][0]}.` : a; };
+const fbChip = () => { const x = S.fb; return x ? `<button class="fb" data-act="fb" aria-label="Акаунт Facebook: ${esc(x.name)}">${fbAva(x)}<span><b>${esc(fbName(x.name))}</b><small>${x.group_count == null ? 'Facebook' : plural(x.group_count, 'група', 'групи', 'груп')}</small></span></button>` : `<button class="fb" data-act="fbEdit"><span class="fa no" aria-hidden="true">${F.fb}</span><span><b>Facebook</b><small>Додати акаунт</small></span></button>`; };
+const FBF = [['name','Ім’я в Facebook','text',1],['url','Посилання на профіль','text'],[['friends','Скільки друзів','int'],['group_count','Скільки груп','int']],['note','Нотатка','area']];
+function fbSheet(){
+  const x = S.fb, u = safeUrl(x.url);
+  sheet(x.name, `<div class="card det">${dr('fb', 'fbt', 'Профіль', u.replace(/^https:\/\/(www\.)?/i, '').replace(/\/$/, ''))}${dr('users', 'gr', 'Друзів', x.friends == null ? '' : x.friends.toLocaleString('uk-UA'))}${dr('doc', '', 'Груп', x.group_count == null ? '' : String(x.group_count))}${dr('clock', 'pu', 'Оновлено', fDay(x.updated_at))}</div>
+  ${x.note ? `<div class="card" style="margin-top:12px"><b>Нотатка</b><p style="margin-top:4px;white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}
+  ${u ? `<a class="btn w" style="margin-top:14px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Відкрити Facebook</a>` : ''}<button class="btn ghost w" data-act="fbEdit">Редагувати</button>`, { icon:fbAva(x, 'big'), sub:'Акаунт Facebook' });
+}
+const fbEdit = () => sheet('Акаунт Facebook', `<form data-form="fb">${FBF.map(f => field(f, S.fb || {})).join('')}<p class="mute small" style="margin-top:10px">Картку видно лише вам. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
 const DEF = { vacancies:{ status:'active', rate_type:'netto', in_bot:true }, candidates:{ status:'new' }, publications:{ status:'planned' }, conversations:{ status:'new' }, commissions:{ status:'expected' }, agencies:{ commission_type:'netto', is_active:true } };
 function editSheet(t, id, pre = {}){
   if (t === 'publications' && !S.d.vacancies.length) return toast('Спершу додай вакансію.');
@@ -836,8 +855,9 @@ const savedGoal = () => { try { return Number(localStorage.getItem('goal')) || 0
 S.goal = savedGoal();
 const ACT = {
   auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
+  fb:() => fbSheet(), fbEdit:() => fbEdit(),
   demo:() => { resetView(); S.demo = true; demoData(); render(); },
-  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.fb = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
   go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.pub = 'posts'; S.src = ''; S.lead = S.team.length > 1 ? me() : ''; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
@@ -907,6 +927,13 @@ const ACT = {
   out:async () => { try { await pushOff(); } catch(e){ console.error(e); } await S.sb.auth.signOut(); close(); }
 };
 const FORM = {
+  fb:async d => {
+    const t = k => d[k].trim(), n = k => d[k] === '' ? null : Number(d[k]), name = t('name').slice(0, 100); let url = t('url'); if (!name) return toast('Впиши ім’я.');
+    if (url){ url = 'https://' + url.replace(/^https?:\/\//i, ''); if (!/^https:\/\/([a-z0-9-]+\.)*(facebook|fb)\.com(\/|$)/i.test(url)) return toast('Посилання має вести на facebook.com.'); }
+    const o = { name, url:url || null, friends:n('friends'), group_count:n('group_count'), note:t('note').slice(0, 2000) || null };
+    S.fb = S.demo ? { ...o, updated_at:new Date().toISOString() } : await q(S.sb.from('fb_accounts').upsert({ owner_id:S.user.id, ...o }).select().single());
+    render(); fbSheet(); toast('Збережено');
+  },
   bot:async d => { const o = { id:true, owner_id:d.owner_id || me(), admin_name:d.admin_name.trim(), admin_contact:d.admin_contact.trim(), enabled:!!d.enabled }; if (o.admin_name.length < 2 || o.admin_contact.length < 5) return toast('Заповни обидва поля.'); await q(S.sb.from('bot_config').upsert(o)); await loadBot(); settings(); toast('Збережено'); },
   tag:(d, f) => { const v = d.tag.trim().replace(/\s+/g, ' '), id = f.dataset.id, l = by('candidates', id).tags || [], t = allTags().find(x => x.toLowerCase() === v.toLowerCase()) || v; if (!v) return toast('Впиши мітку.'); return l.includes(t) ? tagSheet(id) : setTags(id, [...l, t]); },
   me:async d => { const n = d.name.trim(); if (!n) return toast('Впиши ім’я.'); await q(S.sb.from('team_members').update({ display_name:n }).eq('user_id', S.user.id)); S.team.find(m => m.user_id === S.user.id).display_name = n; toast('Збережено'); },
@@ -974,7 +1001,7 @@ document.addEventListener('visibilitychange', async () => { if (document.visibil
 
 async function enter(){
   resetView(); S.loading = true; S.err = ''; render();
-  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; } } catch(e){ console.error(e); S.err = errMsg(e); }
+  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.fb = null; } } catch(e){ console.error(e); S.err = errMsg(e); }
   S.loading = false; render();
 }
 async function boot(){

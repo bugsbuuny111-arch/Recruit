@@ -21,7 +21,7 @@
 
 ## База (Supabase, проєкт `ljnnatqrrtlrejrlwtsw`)
 
-- Таблиці: `agencies`, `vacancies`, `candidates`, `publications`, `commissions`, `conversations`, `api_keys`, `teams`, `team_members`; для сповіщень `push_subscriptions`, `push_outbox`, `push_keys` (останні дві лише для сервера); для бота `bot_config`, `applications`, `bot_users` (лише для сервера).
+- Таблиці: `agencies`, `vacancies`, `candidates`, `publications`, `commissions`, `conversations`, `api_keys`, `teams`, `team_members`, `fb_accounts` (картка свого акаунта Facebook, заповнюється вручну, видно лише власнику, без паролів; `S.fb`, `fbChip()`); для сповіщень `push_subscriptions`, `push_outbox`, `push_keys` (останні дві лише для сервера); для бота `bot_config`, `applications`, `bot_users` (лише для сервера).
 - Вакансії, агенції та кандидати спільні для команди: обоє читають і редагують, видаляє лише автор. Пости, розмови, комісії й ключі видно тільки власнику.
 - Кандидата веде `assigned_to` (порожньо = автор). `paid_parts` рахує тригер із комісій обох, щоб виплату не нарахувати двічі.
 - Розмова зі статусом `waiting` сама створює кандидата з міткою «Чекає вас» (`talk_ready`); коли кандидат виходить зі статусу `new`, `leave_new` закриває розмову. `demoTalks()` повторює це для прикладів.
