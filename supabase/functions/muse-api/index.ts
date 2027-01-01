@@ -37,8 +37,8 @@ const T: Record<string, { out: string; order: string; fields: Record<string, F>;
     fields: { full_name: "text", phone: "text", messenger: "text", city: "text", vacancy_id: "id", agency_id: "id", status: ["new", "contacted", "ready", "submitted", "hired", "left", "rejected"], start_date: "date", end_date: "date", notes: "long" },
     req: ["full_name"], write: ["POST", "PATCH"] },
   publications: {
-    out: "id,vacancy_id,group_name,group_url,post_text,status,planned_at,published_at,post_url,comments_count,reactions_count,stats_at", order: "planned_at",
-    fields: { vacancy_id: "id", group_name: "text", group_url: "text", post_text: "long", planned_at: "time", status: ["planned", "published", "skipped"], published_at: "time", post_url: "web", comments_count: "int", reactions_count: "int", feedback: "long" },
+    out: "id,vacancy_id,group_name,group_url,post_text,status,planned_at,published_at,status_at,post_url,comments_count,reactions_count,stats_at", order: "planned_at",
+    fields: { vacancy_id: "id", group_name: "text", group_url: "text", post_text: "long", planned_at: "time", status: ["planned", "moderation", "published", "rejected", "skipped"], status_at: "time", published_at: "time", post_url: "web", comments_count: "int", reactions_count: "int", feedback: "long" },
     req: ["vacancy_id", "group_name"], write: ["POST", "PATCH"] },
   conversations: {
     out: "id,person_name,chat_url,vacancy_id,publication_id,candidate_id,status,last_at,created_at", order: "created_at",
@@ -119,9 +119,7 @@ Deno.serve(async (req) => {
     const o = clean(t, body, m === "POST");
     if (t === "candidates" && o.status === "submitted") o.submitted_at = new Date().toISOString();
     if (t === "candidates" && o.status && o.status !== "left" && !("end_date" in o)) o.end_date = null;
-    if (t === "publications") {
-      if (o.status === "published" && !o.published_at) o.published_at = new Date().toISOString();
-      if (o.status && o.status !== "published") o.published_at = null;
+    if (t === "publications") { // дату статусу ставить тригер post_status
       if ("comments_count" in o || "reactions_count" in o) o.stats_at = new Date().toISOString();
     }
     // Та сама розмова вдруге: оновлюємо наявний запис, а не створюємо копію

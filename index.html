@@ -109,6 +109,11 @@ details.more{margin-top:14px}details.more summary{min-height:44px;display:flex;a
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.acts .btn{padding:0 5px;font-size:15px;gap:6px;letter-spacing:-.3px}.acts .btn:only-child,.acts .btn.full{grid-column:1/-1}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav) + 84px);transform:translateX(-50%);z-index:30;background:#1b2542;color:#fff;border-radius:18px;padding:11px 17px;font-size:14.5px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+/* Канали й пости по групах */
+.chan{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.chan.p .card{padding:10px 8px}.chan .card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding:12px 6px;cursor:pointer}.chan span.g{width:100%}
+.chan b,.chan small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chan b{font-size:14.5px}.chan small{font-size:12.5px;color:var(--mute)}.chan.p b{font-size:22px;line-height:1.2}
+.tile.tgc{background:linear-gradient(160deg,#5cc3f0,#1f8fcb)}.tile.vib{background:linear-gradient(160deg,#9c8ffb,#6a56e0)}
+.grp a.linkb{text-decoration:none}.grp .badge{font-size:12.5px;padding:4px 8px}.grp .hdg{display:flex;align-items:center;gap:10px}.grp .hdg h3{flex:1;overflow-wrap:anywhere}
 /* Акаунт Facebook на головній */
 .fb{display:flex;align-items:center;gap:10px;min-height:54px;max-width:56%;padding:5px 14px 5px 6px;border-radius:27px;background:rgba(255,255,255,.66);border:1px solid var(--line);box-shadow:var(--hi);text-align:left;color:var(--ink);cursor:pointer;flex:none}
 .fb b,.fb small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fb b{font-size:15px;line-height:1.25}.fb small{font-size:12.5px;color:var(--mute)}
@@ -163,7 +168,7 @@ const toChat = s => /^@\w+$/.test(s) ? 'https://t.me/' + s.slice(1) : /^(t\.me|t
 const ST = {
   vacancies:{ active:['Активна','ok'], paused:['Пауза','warn'], closed:['Закрита',''] },
   candidates:{ new:['Новий','ac'], contacted:['На зв’язку','warn'], ready:['Готовий','ok'], submitted:['Передано','pu'], hired:['Працює','ok'], left:['Звільнився',''], rejected:['Відмова','bad'] },
-  publications:{ planned:['Заплановано','warn'], published:['Опубліковано','ok'], skipped:['Пропущено',''] },
+  publications:{ planned:['Заплановано','warn'], moderation:['На модерації','pu'], published:['Опубліковано','ok'], rejected:['Відхилено','bad'], skipped:['Пропущено',''] },
   conversations:{ new:['Нова','ac'], talking:['Спілкується','warn'], waiting:['Чекає вас','bad'], done:['Завершено','ok'], declined:['Не цікаво',''] },
   commissions:{ expected:['Очікується','warn'], paid:['Виплачено','ok'], cancelled:['Скасовано',''] }
 };
@@ -176,13 +181,13 @@ const canOpts = () => S.d.candidates.map(c => [c.id, c.full_name]);
 const FORMS = {
   vacancies:{ one:'вакансія', nw:'Нова вакансія', f:() => [['title','Посада','text',1],['city','Місто','text',1],['agency_id','Агенція','sel',0,agOpts()],[['rate_min','Ставка від, zł/год','num'],['rate_max','Ставка до','num']],['rate_type','Тип ставки','sel',1,[['netto','netto'],['brutto','brutto']]],['schedule','Графік','text'],['contract','Тип договору','sel',0,Object.entries(DEAL)],['housing','Надається житло','chk'],['housing_details','Умови житла','text'],['couples','Беруть пари','sel',0,[['yes','Так'],['no','Ні']]],['conditions','Умови роботи: вага, зміни (видно в боті)','area'],['details','Детальний опис для людей: що робити, виплати, доїзд (видно в боті)','area'],['in_bot','Показувати в Telegram-боті','chk'],['description','Опис (лише для вас)','area'],['status','Статус','sel',1,stOpts('vacancies')]] },
   candidates:{ nw:'Новий кандидат', f:() => [['full_name','Ім’я та прізвище','text',1],['phone','Телефон','tel'],['messenger','Viber / Telegram / Facebook','text'],['city','Місто','text'],['vacancy_id','Вакансія','sel',0,vacOpts()],['agency_id','Агенція','sel',0,agOpts()],['status','Статус','sel',1,stOpts('candidates')],['next_call','Передзвонити','date'],[['start_date','Дата старту роботи','date'],['end_date','Останній робочий день','date']],['consent','Є згода на обробку даних (RODO)','chk'],['notes','Нотатки','area']] },
-  publications:{ nw:'Новий пост', f:() => [['vacancy_id','Вакансія','sel',1,vacOpts()],['group_name','Група Facebook','text',1],['group_url','Посилання на групу','url'],['planned_at','Коли публікувати','dt'],['post_text','Текст','area'],['post_url','Посилання на пост','url'],['status','Статус','sel',1,stOpts('publications')]] },
+  publications:{ nw:'Новий пост', f:() => [['vacancy_id','Вакансія','sel',1,vacOpts()],['group_name','Група Facebook','text',1],['group_url','Посилання на групу','url'],['planned_at','Коли публікувати','dt'],['post_text','Текст','area'],['post_url','Посилання на пост','url'],['status','Статус','sel',1,stOpts('publications')],['status_at','Дата статусу','dt'],['feedback','Відгуки або причина відмови','area']] },
   conversations:{ nw:'Нова розмова', f:() => [['person_name','Ім’я','text',1],['chat_url','Посилання на розмову','url'],['vacancy_id','Вакансія','sel',0,vacOpts()],['status','Етап','sel',1,stOpts('conversations')],['last_message','Остання відповідь','area'],['summary','Коротко про людину','area']] },
   commissions:{ nw:'Нова комісія', f:() => [['candidate_id','Кандидат','sel',0,canOpts()],['agency_id','Агенція','sel',0,agOpts()],['amount','Сума, zł','num',1],['status','Статус','sel',1,stOpts('commissions')],[['due_date','Очікую до','date'],['paid_at','Виплачено','date']],['notes','Нотатки','area']] },
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, fb:null };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, botWait:false, fb:null, ch:{} };
 
 // Чистий вигляд при кожному вході, виході чи переході з прикладів: чужий пошук і фільтри не переносяться
 const resetView = () => { S.q = {}; S.city = {}; S.sort = {}; S.fil = Object.fromEntries(TABLES.map(t => [t, ''])); S.tab = 'home'; S.sub = 'pay'; S.pub = 'posts'; S.more = false; S.lead = ''; S.src = ''; S.grp = 'stage'; S.fold = {}; };
@@ -253,10 +258,11 @@ const expected = () => pays().filter(p => p.status === 'expected');
 
 // ───── Дані ─────
 const loadFb = async () => (await q(S.sb.from('fb_accounts').select('*').order('updated_at').limit(1)))[0] || null; // одна картка на команду
+const loadCh = async () => Object.fromEntries((await q(S.sb.from('channels').select('*').order('updated_at', { ascending:false }))).map(x => [x.kind, x]));
 async function loadAll(){
   if (S.demo) return;
-  const [team, apps, fb, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), q(S.sb.from('applications').select('id,candidate_id,vacancy_id,created_at').order('created_at', { ascending:false })), loadFb(), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
-  S.team = team; S.apps = apps; S.fb = fb;
+  const [team, apps, fb, ch, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), q(S.sb.from('applications').select('id,candidate_id,vacancy_id,created_at').order('created_at', { ascending:false })), loadFb(), loadCh(), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
+  S.team = team; S.apps = apps; S.fb = fb; S.ch = ch;
   TABLES.forEach((t, i) => S.d[t] = r[i]);
 }
 async function save(t, id, o){
@@ -287,6 +293,8 @@ function demoTerms(){
 function demoData(){
   S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2' }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
   S.team = [{ user_id:'me', display_name:'Я' }, { user_id:'u2', display_name:'Партнерка' }];
+  S.bot = { ok:true, c:{ enabled:true } };
+  S.ch = { mail:{ kind:'mail', contact:'praca@example.com', note:'Перевіряти вранці та ввечері.', updated_at:new Date().toISOString() } };
   S.fb = { name:'Олена Приклад', url:'https://www.facebook.com/', friends:1240, group_count:24, note:'Не більше 5 постів на день.', updated_at:new Date().toISOString() };
   const now = Date.now(), iso = h => new Date(now + h*36e5).toISOString(), day = n => ymd(new Date(now + n*864e5));
   S.d = {
@@ -307,7 +315,9 @@ function demoData(){
       { id:'c6', full_name:'Кандидатка Шоста', city:'Познань', vacancy_id:'v2', agency_id:'a2', status:'left', start_date:day(-22), end_date:day(-4), consent_at:iso(-600) },
       { id:'c7', full_name:'Кандидатка Восьма', phone:'+48 000 000 008', messenger:'https://t.me/example', vacancy_id:'v2', status:'new', source:'telegram', tags:['Пара'], notes:'Може почати одразу.', consent_at:iso(-2) }],
     publications:[{ id:'p1', vacancy_id:'v1', group_name:'Робота в Лодзі (приклад)', group_url:'https://www.facebook.com/groups/', planned_at:iso(2), status:'planned', post_text:'' },
-      { id:'p2', vacancy_id:'v2', group_name:'Праця в Познані (приклад)', group_url:'https://www.facebook.com/groups/', post_url:'https://www.facebook.com/', planned_at:iso(-28), published_at:iso(-28), stats_at:iso(-1), status:'published', comments_count:7, reactions_count:12, feedback:'Найчастіше питають про житло та графік.', post_text:'' }],
+      { id:'p3', vacancy_id:'v2', group_name:'Робота в Лодзі (приклад)', group_url:'https://www.facebook.com/groups/', planned_at:iso(-75), status_at:iso(-74), status:'moderation', post_text:'' },
+      { id:'p4', vacancy_id:'v1', group_name:'Праця в Познані (приклад)', group_url:'https://www.facebook.com/groups/', planned_at:iso(-50), status_at:iso(-49), status:'rejected', feedback:'Правила групи: лише один пост на тиждень.', post_text:'' },
+      { id:'p2', vacancy_id:'v2', group_name:'Праця в Познані (приклад)', group_url:'https://www.facebook.com/groups/', post_url:'https://www.facebook.com/', planned_at:iso(-28), published_at:iso(-28), status_at:iso(-28), stats_at:iso(-1), status:'published', comments_count:7, reactions_count:12, feedback:'Найчастіше питають про житло та графік.', post_text:'' }],
     conversations:[
       { id:'t1', person_name:'Кандидатка Друга', chat_url:'https://www.facebook.com/messages/', vacancy_id:'v2', publication_id:'p2', candidate_id:'c2', status:'waiting', last_message:'Так, можу почати з понеділка. Коли подзвоните?', summary:'Шукає роботу з житлом, готова до змін.', last_at:iso(-1) },
       { id:'t2', person_name:'Людина Сьома', chat_url:'https://www.facebook.com/messages/', vacancy_id:'v1', publication_id:'p1', status:'talking', last_message:'А скільки годин на місяць виходить?', last_at:iso(-3) }],
@@ -388,7 +398,7 @@ const CARD = {
     ${mini([['man', plural(nCand(v), 'кандидат', 'кандидати', 'кандидатів')], ['doc', plural(nPosts(v), 'пост', 'пости', 'постів')], v.updated_at && ['clock', 'Оновлено ' + fDay(v.updated_at)], by('agencies', v.agency_id) && ['org', by('agencies', v.agency_id).name], v.housing && ['house', 'Житло'], who(v) && ['users', who(v)]])}${lacks(v).length ? `<div class="alert" style="margin-top:12px">${F.warn}Для бота бракує: ${lacks(v).join(', ')}</div>` : ''}</button>`,
   candidates:c => `<div class="card per"><div class="row" style="gap:0;padding-right:${c.status === 'ready' ? 8 : 0}px"><button class="hit" ${at('open', 'candidates', c.id)}>${ava(c)}<span class="g"><b>${esc(c.full_name)}</b><small>${esc([by('vacancies', c.vacancy_id)?.title, c.city, c.next_call && c.status !== 'rejected' && 'дзвінок ' + fDM(c.next_call)].filter(Boolean).join(' • ') || 'Без вакансії')}</small></span>${badge('candidates', c.status)}</button>${c.status === 'ready' ? `<button class="send" ${at('give', 'candidates', c.id)} aria-label="Передати в агенцію: ${esc(c.full_name)}"><span>${F.send}</span></button>` : ''}</div>${c.tags?.length || c.source || !myc(c) ? `<div class="tags">${c.source ? '<span class="tg tgm">Telegram</span>' : ''}${myc(c) ? '' : `<span class="tg t4">Веде ${esc(nameOf(leadOf(c)))}</span>`}${tagsHtml(c)}</div>` : ''}${c.consent_at || c.status === 'rejected' ? '' : `<div class="alert">${F.warn}Немає згоди RODO</div>`}</div>`,
   publications:p => { const v = by('vacancies', p.vacancy_id); return `<button class="card vac" ${at('open', 'publications', p.id)}><div class="tt">${jobTile(v, 1)}<h3>${esc(p.group_name)}</h3>${badge('publications', p.status)}</div>
-    <div class="ln">${F.case}<span>${esc([v?.title || 'Без вакансії', v?.city].filter(Boolean).join(' • '))}</span></div><div class="ln">${F.clock}<span>${p.published_at ? 'Опубліковано ' + esc(fDT(p.published_at)) : p.planned_at ? esc(when(p.planned_at)) + (p.status === 'planned' && new Date(p.planned_at) < new Date() ? ' • час минув' : '') : 'Без дати'}</span>${GO}</div>${p.comments_count != null || p.reactions_count != null ? mini([['chat', plural(p.comments_count || 0, 'коментар', 'коментарі', 'коментарів')], ['users', plural(p.reactions_count || 0, 'реакція', 'реакції', 'реакцій')], nTalk(p) && ['man', plural(nTalk(p), 'розмова', 'розмови', 'розмов')]]) : ''}</button>`; },
+    <div class="ln">${F.case}<span>${esc([v?.title || 'Без вакансії', v?.city].filter(Boolean).join(' • '))}</span></div><div class="ln">${F.clock}<span>${p.status !== 'planned' && stAt(p) ? ST.publications[p.status][0] + ' ' + esc(fDT(stAt(p))) : p.planned_at ? esc(when(p.planned_at)) + (p.status === 'planned' && new Date(p.planned_at) < new Date() ? ' • час минув' : '') : 'Без дати'}</span>${GO}</div>${p.comments_count != null || p.reactions_count != null ? mini([['chat', plural(p.comments_count || 0, 'коментар', 'коментарі', 'коментарів')], ['users', plural(p.reactions_count || 0, 'реакція', 'реакції', 'реакцій')], nTalk(p) && ['man', plural(nTalk(p), 'розмова', 'розмови', 'розмов')]]) : ''}</button>`; },
   conversations:x => { const v = by('vacancies', x.vacancy_id); return `<button class="card vac" ${at('open', 'conversations', x.id)}><div class="tt">${ava({ id:x.id, full_name:x.person_name })}<h3>${esc(x.person_name)}</h3>${badge('conversations', x.status)}</div>
     ${x.last_message ? `<div class="ln">${F.chat}<span>${esc(x.last_message.length > 90 ? x.last_message.slice(0, 90) + '…' : x.last_message)}</span></div>` : ''}<div class="ln">${F.case}<span>${esc([v?.title || 'Без вакансії', v?.city].filter(Boolean).join(' • '))}</span>${GO}</div>${x.last_at ? mini([['clock', fDT(x.last_at)]]) : ''}</button>`; },
   commissions:m => `<button class="card vac" ${at('open', 'commissions', m.id)}><div class="tt">${tile('zl', m.status === 'paid' ? 'gr' : 'pu', 1)}<h3 style="font-size:22px">${esc(money(m.amount, m.currency))}</h3>${badge('commissions', m.status)}</div>
@@ -399,6 +409,7 @@ const CARD = {
     ${mini([[ 'cash', fee(a) ? `${fee(a)} / ${a.payout_condition === 'hourly' ? 'год' : 'кандидат'}` : 'Комісію не вказано' ], a.payout_condition && ['clock', { '14d':'після 14 днів', '30d':'після 30 днів', split_14_30:'50% + 50% за 14 і 30 днів', hourly:'погодинно' }[a.payout_condition]], a.payout_day && ['cal', `виплата ${a.payout_day}-го`], a.invoice_required && ['doc', 'фактура'], who(a) && ['users', who(a)]])}
     <p class="small mute" style="margin-top:11px">кандидатів: ${n} • очікується: ${money(sum)}</p></button>`; }
 };
+const stAt = p => p.status_at || p.published_at || p.planned_at || p.created_at;
 const byPlan = (a, b) => (a.planned_at || '9') < (b.planned_at || '9') ? -1 : 1;
 const ADD = { vacancies:'Додати нову вакансію', candidates:'Додати кандидата', publications:'Запланувати пост', conversations:'Додати розмову', commissions:'Додати комісію' };
 // Пошук і міста. Пост бере місто зі своєї вакансії, виплата теж, а без вакансії — від кандидата
@@ -443,6 +454,7 @@ function items(t){
   let l = hits(t, byStatus(t)); const sort = S.sort[t];
   if (S.city[t]) l = l.filter(x => cityKey(x) === S.city[t]);
   if (t === 'publications') l = [...l].sort(byPlan);
+  if (t === 'publications' && S.pub === 'groups') return groupList(l);
   if (t === 'conversations') l = [...l].sort((a, b) => (b.status === 'waiting') - (a.status === 'waiting') || ((a.last_at || '') < (b.last_at || '') ? 1 : -1));
   if (sort === 'rate') l = [...l].sort((a, b) => (b.rate_max ?? b.rate_min ?? -1) - (a.rate_max ?? a.rate_min ?? -1));
   if (sort === 'group') l = [...l].sort((a, b) => uk(a.group_name, b.group_name));
@@ -499,9 +511,19 @@ function viewPays(){
   <div class="chips">${[['','Усі'], ...stOpts('commissions')].map(([k, l]) => `<button class="chip ${f === k ? 'on' : ''}" data-act="fil" data-t="commissions" data-id="${k}">${l}&nbsp; ${all.filter(p => !k || p.status === k).length}</button>`).join('')}</div>
   <div class="list" id="list">${payList(all)}</div>`;
 }
+// Ті самі пости, зібрані по групах: де опубліковано, де чекає модерації, де відхилили
+function groupList(l){
+  const m = new Map(), k = p => p.group_name.trim().replace(/\s+/g, ' ').toLowerCase(), last = p => p.status === 'planned' ? '' : stAt(p) || '';
+  l.forEach(p => m.set(k(p), [...m.get(k(p)) || [], p]));
+  const gs = [...m.values()].map(x => x.sort((a, b) => last(a) < last(b) ? 1 : last(a) > last(b) ? -1 : byPlan(a, b))).sort((a, b) => last(a[0]) < last(b[0]) ? 1 : -1);
+  if (!gs.length) return `<div class="card empty">${S.d.publications.length ? 'Нічого не знайдено.' : 'Тут буде видно, у якій групі пост опубліковано, де він на модерації, а де його відхилили.'}</div>`;
+  return gs.map(x => { const u = safeUrl(x.find(p => p.group_url)?.group_url), id = k(x[0]), all = S.fold['g:' + id]; return `<div class="card grp"><div class="hdg">${tile('users', 'sk')}<h3>${esc(x[0].group_name)}</h3>${u ? `<a class="linkb" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Відкрити</a>` : ''}</div>
+    ${(all ? x : x.slice(0, 4)).map(p => { const v = by('vacancies', p.vacancy_id), d = p.status === 'planned' ? p.planned_at : stAt(p); return `<button class="pr" ${at('open', 'publications', p.id)}><span class="g"><b>${esc([v?.title || 'Без вакансії', v?.city].filter(Boolean).join(', '))}</b><small>${d ? esc(fDT(d)) : 'Без дати'}</small></span>${badge('publications', p.status)}</button>`; }).join('')}
+    ${x.length > 4 && !all ? `<button class="linkb" data-act="grpAll" data-id="${esc(id)}">Показати ще ${x.length - 4}</button>` : ''}</div>`; }).join('');
+}
 function viewPub(){
   const w = S.d.conversations.filter(x => x.status === 'waiting').length;
-  return `<div class="seg" style="margin-top:0">${[['posts','Пости'],['talks', 'Розмови' + (w ? ' • ' + w : '')]].map(([k, n]) => `<button class="${S.pub === k ? 'on' : ''}" aria-pressed="${S.pub === k}" data-act="pub" data-id="${k}">${n}</button>`).join('')}</div>${viewList(S.pub === 'talks' ? 'conversations' : 'publications')}`;
+  return `<div class="seg" style="margin-top:0">${[['posts','Пости'],['groups','По групах'],['talks', 'Розмови' + (w ? ' • ' + w : '')]].map(([k, n]) => `<button class="${S.pub === k ? 'on' : ''}" aria-pressed="${S.pub === k}" data-act="pub" data-id="${k}">${n}</button>`).join('')}</div>${viewList(S.pub === 'talks' ? 'conversations' : 'publications')}`;
 }
 function viewCom(){
   const ag = S.sub === 'agencies';
@@ -521,6 +543,7 @@ function tasks(){
   D.candidates.filter(c => c.status === 'ready').forEach(c => add(ava(c), c.full_name, c.consent_at ? 'Передати в агенцію' : 'Передати в агенцію, спершу згода RODO', at('give', 'candidates', c.id)));
   D.publications.filter(p => p.status === 'planned' && p.planned_at && ymd(new Date(p.planned_at)) <= now).sort(byPlan).forEach(p => { const old = new Date(p.planned_at) < new Date(); const v = by('vacancies', p.vacancy_id), off = v && v.status !== 'active'; add(tile('mega', 'or'), p.group_name, off ? `Не публікуй: вакансія «${ST.vacancies[v.status][0]}»` : 'Опублікувати пост • ' + when(p.planned_at), at('open', 'publications', p.id), { late:old }); });
   expected().filter(p => p.date && p.date <= now).forEach(p => add(tile('zl', 'pu'), p.c?.full_name || p.a?.name || 'Комісія', `${late(p.date) ? 'Мали виплатити' : 'Сьогодні виплата'} ${money(p.amount, p.cur)}${late(p.date) ? ' • ' + fDM(p.date) : ''}`, p.m ? at('open', 'commissions', p.m.id) : `data-act="pay" data-id="${esc(p.c.id)}" data-v="${p.part}"`, { late:late(p.date) }));
+  D.publications.filter(p => p.status === 'moderation' && (new Date(now) - new Date(ymd(new Date(stAt(p))))) / 864e5 >= 2).forEach(p => add(tile('mega', 'pu'), p.group_name, `На модерації з ${fDM(ymd(new Date(stAt(p))))}: перевір`, at('open', 'publications', p.id)));
   // Щоб ніхто не загубився між дзвінком, передачею й першим робочим днем
   const ago = iso => Math.round((new Date(now) - new Date(ymd(new Date(iso)))) / 864e5), idle = (st, at) => D.candidates.filter(c => c.status === st && !c.next_call && c[at] && ago(c[at]) >= 3);
   idle('submitted', 'submitted_at').forEach(c => add(ava(c), c.full_name, `Передано ${plural(ago(c.submitted_at), 'день', 'дні', 'днів')} тому: чи почав(-ла) працювати?`, at('open', 'candidates', c.id)));
@@ -543,8 +566,10 @@ function viewHome(){
   const fresh = D.candidates.filter(c => c.status === 'new'), pl = D.publications.filter(p => p.status === 'planned' && !(p.planned_at && ymd(new Date(p.planned_at)) <= ymd(new Date()))).sort(byPlan).slice(0, 4);
   const st = (i, c, n, l, tab, f) => `<button class="card" data-act="go" data-id="${tab}" data-f="${f}">${tile(i, c)}<b>${n}</b><span class="row"><span>${l}</span>${GO}</span></button>`;
   return `<div class="stats">${st('case', '', D.vacancies.filter(v => v.status === 'active').length, 'Активні вакансії', 'vacancies', 'active')}${st('add', 'gr', fresh.length, 'Нові кандидати', 'candidates', 'new')}${st('zl', 'pu', money(exp), 'Очікувані комісії', 'commissions', 'expected')}${st('cash', 'sk', money(paid), 'Виплачено цього місяця', 'commissions', 'paid')}</div>
+  ${viewChan()}
   ${!D.vacancies.length && !D.candidates.length ? `<div class="card" style="margin-top:16px"><h3>З чого почати</h3><p class="mute" style="margin-top:6px">${D.agencies.length ? 'Агенції вже є. Додай першу вакансію й вибери в ній агенцію.' : 'Додай агенцію, потім першу вакансію.'} Текст поста застосунок складе з неї сам.</p>${D.agencies.length ? '' : `<button class="btn w" data-act="add" data-t="agencies">${F.org}Додати агенцію</button>`}<button class="btn ${D.agencies.length ? '' : 'ghost a '}w" data-act="add" data-t="vacancies">${F.case}Додати вакансію</button></div>` : ''}
   ${D.vacancies.length || D.candidates.length ? viewToday() : ''}
+  ${D.publications.length ? `<div class="sec"><h3>Пости по групах</h3><button class="linkb" data-act="grpGo" data-id="">Всі ${GO}</button></div><div class="chan p">${[['published', 'var(--ok)'], ['moderation', '#5a33b5'], ['rejected', 'var(--bad)']].map(([k, c]) => `<button class="card" data-act="grpGo" data-id="${k}"><span class="g"><b style="color:${c}">${D.publications.filter(p => p.status === k).length}</b><small>${ST.publications[k][0]}</small></span></button>`).join('')}</div>` : ''}
   ${pl.length ? `<div class="card" style="margin-top:20px"><div class="row sp"><h3>Найближчі пости</h3><button class="linkb" data-act="go" data-id="publications" data-f="planned">Всі ${GO}</button></div>${pl.map(p => { const v = by('vacancies', p.vacancy_id); return `<button class="pr" ${at('open', 'publications', p.id)}>${jobTile(v)}<span class="g"><b>${esc(v?.title || p.group_name)}</b><small>${esc([p.planned_at ? when(p.planned_at) : 'Без дати', p.group_name].join(' • '))}</small></span><span style="color:var(--ac);width:22px">${F.clock}</span></button>`; }).join('')}</div>` : ''}`;
 }
 const TABS = [['home','Огляд',F.home],['vacancies','Вакансії',F.case,'Керуй відкритими позиціями'],['candidates','Кандидати',F.users,'Усі, з ким працюєш'],['publications','Пости',F.doc,'План для груп Facebook'],['commissions','Комісії',F.zl,'Очікувані й виплачені']];
@@ -611,6 +636,28 @@ function fbSheet(){
   ${u ? `<a class="btn w" style="margin-top:14px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Відкрити Facebook</a>` : ''}<button class="btn ghost w" data-act="fbEdit">Редагувати</button>`, { icon:fbAva(x, 'big'), sub:'Акаунт Facebook' });
 }
 const fbEdit = () => sheet('Акаунт Facebook', `<form data-form="fb">${FBF.map(f => field(f, S.fb || {})).join('')}<p class="mute small" style="margin-top:10px">Картка спільна для команди. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
+// ───── Інші канали. Пошту й Viber заповнюють вручну, стан бота приходить сам ─────
+const CHAN = {
+  mail:{ n:'Робоча пошта', s:'Пошта', i:'mail', c:'rd', f:() => [['contact','Адреса','email',1],['name','Для чого ця пошта','text'],['note','Нотатка','area']] },
+  viber:{ n:'Viber', s:'Viber', i:'phone', c:'vib', f:() => [['name','Ім’я або назва групи','text',1],['contact','Номер телефону','tel'],['url','Посилання на групу чи канал','text'],['members','Скільки учасників','int'],['note','Нотатка','area']] } };
+const botState = () => S.botWait ? ['Перевіряю…', ''] : !S.bot?.ok ? ['Немає зв’язку', 'bad'] : S.bot.c?.enabled ? ['Працює', 'ok'] : ['Вимкнено', 'warn'];
+function viewChan(){
+  const box = (act, id, i, c, n, s, col = '') => `<button class="card" data-act="${act}" data-id="${id}">${tile(i, c)}<span class="g"><b>${n}</b><small ${col ? `style="color:var(--${col})"` : ''}>${esc(s)}</small></span></button>`, v = S.ch.viber, [st, col] = botState();
+  return `<div class="sec"><h3>Канали</h3></div><div class="chan">${box('botSheet', '', 'send', 'tgc', 'Telegram-бот', st, col)}${box('chan', 'mail', 'mail', 'rd', 'Пошта', S.ch.mail?.contact || 'Додати')}${box('chan', 'viber', 'phone', 'vib', 'Viber', v ? v.members == null ? v.name : plural(v.members, 'учасник', 'учасники', 'учасників') : 'Додати')}</div>`;
+}
+function chanSheet(k){
+  const x = S.ch[k], C = CHAN[k], p = digits(x.contact), u = safeUrl(x.url), B = (href, l, blank) => `<a class="btn full" href="${esc(href)}" ${blank ? 'target="_blank" rel="noopener noreferrer"' : ''}>${l}</a>`;
+  const go = k === 'mail' ? /@gmail\.com$/i.test(x.contact) ? B('https://mail.google.com/mail/?authuser=' + encodeURIComponent(x.contact), 'Відкрити Gmail', 1) : '' : u ? B(u, 'Відкрити у Viber', 1) : p ? B('viber://chat?number=' + encodeURIComponent(p), 'Відкрити Viber') : '';
+  sheet(C.n, `<div class="card det">${dr(C.i, C.c, k === 'mail' ? 'Адреса' : 'Номер', x.contact)}${dr('chat', 'sk', k === 'mail' ? 'Для чого' : 'Назва', x.name)}${dr('send', '', 'Посилання', u.replace(/^https:\/\//, ''))}${dr('users', 'gr', 'Учасників', x.members == null ? '' : x.members.toLocaleString('uk-UA'))}${dr('clock', 'pu', 'Оновлено', fDay(x.updated_at))}</div>
+  ${x.note ? `<div class="card" style="margin-top:12px"><b>Нотатка</b><p style="margin-top:4px;white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}
+  <div class="acts">${go}${x.contact ? `<button class="btn ghost a full" data-act="chanCopy" data-id="${k}">Скопіювати ${k === 'mail' ? 'адресу' : 'номер'}</button>` : ''}<button class="btn ghost full" data-act="chanEdit" data-id="${k}">Редагувати</button></div>`, { icon:tile(C.i, C.c, 1), sub:'Канал зв’язку' });
+}
+const chanEdit = k => sheet(CHAN[k].n, `<form data-form="chan" data-k="${k}">${CHAN[k].f().map(f => field(f, S.ch[k] || {})).join('')}<p class="mute small" style="margin-top:10px">Картка спільна для команди. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
+function botSheet(){
+  const b = S.bot, link = b?.username ? 'https://t.me/' + b.username : '', wk = S.apps.filter(a => new Date(a.created_at) > Date.now() - 7 * 864e5).length;
+  sheet('Telegram-бот', `<div class="card det">${dr('ok', botState()[1] === 'ok' ? 'gr' : 'or', 'Стан', botState()[0])}${dr('send', 'tgc', 'Адреса', b?.username && '@' + b.username)}${dr('case', '', 'Вакансій показує', String(S.d.vacancies.filter(v => v.status === 'active' && v.in_bot).length))}${dr('users', 'gr', 'Відгуків за 7 днів', String(wk))}${dr('doc', 'pu', 'Відгуків усього', String(S.apps.length))}</div>
+  <div class="acts">${link ? `<a class="btn full" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Відкрити бота</a><button class="btn ghost a full" data-act="botCopy" data-id="${esc(link)}">Скопіювати посилання</button>` : ''}<button class="btn ghost full" data-act="settings">Налаштування бота</button></div>`, { icon:tile('send', 'tgc', 1), sub:'Дані оновлюються самі' });
+}
 const DEF = { vacancies:{ status:'active', rate_type:'netto', in_bot:true }, candidates:{ status:'new' }, publications:{ status:'planned' }, conversations:{ status:'new' }, commissions:{ status:'expected' }, agencies:{ commission_type:'netto', is_active:true } };
 function editSheet(t, id, pre = {}){
   if (t === 'publications' && !S.d.vacancies.length) return toast('Спершу додай вакансію.');
@@ -639,7 +686,7 @@ function openSheet(t, id){
     if (worked(x) && !noTerms(x)) r.push(dr('zl', 'gr', 'Умови', termsText(termsOf(x))));
     extra = (x.tags?.length ? `<div class="tags" style="margin-top:12px">${tagsHtml(x)}</div>` : '') + (oldTerms(x) ? `<div class="banner info" style="margin-top:12px"><span>Агенція вже має інші умови: ${esc(termsText(agOf(x)))}. Для цього кандидата діють ті, що були на старті.</span><button class="linkb" data-act="newTerms" data-id="${esc(id)}">Взяти нові</button></div>` : '') + (noDates(x) ? `<button class="btn w" data-act="start" data-id="${esc(id)}">${F.cal}${x.start_date ? 'Вказати останній день' : 'Вказати дату старту'}</button>` : '') + (pl.length ? `<div class="card" style="margin-top:12px"><h3 style="margin-bottom:4px">Виплати</h3>${pl.map(payRow).join('')}</div>` : '');
     a = [p && L('phone', 'tel:' + p, 'Подзвонити'), p && L('chat', 'sms:' + p, 'Повідомлення', 'ghost a'), /^https:\/\/t\.me\/\w+$/.test(x.messenger || '') && L('send', x.messenger, 'Написати в Telegram', 'ghost a full', 1), A('give', 'send', 'Передати', 'ghost a'), A('mkcom', 'zl', 'Комісія', 'ghost a'), A('tags', 'pen', 'Мітки', 'ghost a'), S.team.length > 1 && A('leadSet', 'users', 'Хто веде', 'ghost a'), A('call', 'cal', 'Запланувати дзвінок', 'ghost a full')].filter(Boolean); }
-  if (t === 'publications'){ title = x.group_name; icon = jobTile(vac, 1); const u = safeUrl(x.group_url); r = [dr('case', 'pu', 'Вакансія', vac?.title), dr('clock', '', 'Заплановано', x.planned_at && fDT(x.planned_at)), dr('ok', 'gr', 'Опубліковано', x.published_at && fDT(x.published_at)), x.comments_count != null && dr('chat', '', 'Коментарі', String(x.comments_count)), x.reactions_count != null && dr('users', 'pu', 'Реакції', String(x.reactions_count)), dr('man', 'or', 'Розмови', nTalk(x) && String(nTalk(x))), dr('doc', 'sk', 'Відгуки', x.feedback), dr('clock', '', 'Статистика', x.stats_at && fDT(x.stats_at))]; const pu = safeUrl(x.post_url); extra = x.post_text ? `<div class="txt">${esc(x.post_text)}</div>` : ''; a = [x.post_text && A('cpost', 'doc', 'Скопіювати'), pu && L('mega', pu, 'Відкрити пост', 'ghost a', 1), u && L('users', u, 'Відкрити групу', 'ghost a', 1)].filter(Boolean); }
+  if (t === 'publications'){ title = x.group_name; icon = jobTile(vac, 1); const u = safeUrl(x.group_url); r = [dr('case', 'pu', 'Вакансія', vac?.title), dr('clock', '', 'Заплановано', x.planned_at && fDT(x.planned_at)), x.status !== 'planned' && dr({ published:'ok', rejected:'warn' }[x.status] || 'clock', { published:'gr', rejected:'rd', moderation:'pu' }[x.status] || '', ST.publications[x.status][0], fDT(stAt(x))), x.comments_count != null && dr('chat', '', 'Коментарі', String(x.comments_count)), x.reactions_count != null && dr('users', 'pu', 'Реакції', String(x.reactions_count)), dr('man', 'or', 'Розмови', nTalk(x) && String(nTalk(x))), dr('doc', 'sk', x.status === 'rejected' ? 'Причина' : 'Відгуки', x.feedback), dr('clock', '', 'Статистика', x.stats_at && fDT(x.stats_at))]; const pu = safeUrl(x.post_url); extra = x.post_text ? `<div class="txt">${esc(x.post_text)}</div>` : ''; a = [x.post_text && A('cpost', 'doc', 'Скопіювати'), pu && L('mega', pu, 'Відкрити пост', 'ghost a', 1), u && L('users', u, 'Відкрити групу', 'ghost a', 1)].filter(Boolean); }
   if (t === 'conversations'){ title = x.person_name; icon = ava({ id, full_name:x.person_name }); const u = safeUrl(x.chat_url), c = by('candidates', x.candidate_id);
     r = [dr('case', 'pu', 'Вакансія', vac?.title), dr('mega', 'or', 'Пост', by('publications', x.publication_id)?.group_name), dr('clock', '', 'Востаннє', x.last_at && fDT(x.last_at)), dr('chat', '', 'Відповідь', x.last_message), dr('doc', 'sk', 'Коротко', x.summary)];
     a = [u && L('chat', u, 'Відкрити чат', '', 1), c && `<button class="btn ghost a" ${at('open', 'candidates', c.id)}>${F.man}Кандидат</button>`].filter(Boolean); }
@@ -695,7 +742,8 @@ const stamp = (t, o, old) => {
   if (o.status === old?.status) return o;
   if (t === 'candidates' && o.status === 'submitted') o.submitted_at = new Date().toISOString();
   if (t === 'candidates' && old?.status === 'left') o.end_date = null;
-  if (t === 'publications') o.published_at = o.status === 'published' ? new Date().toISOString() : null;
+  // Дата статусу: сьогодні, якщо її не вписали самі
+  if (t === 'publications'){ const m = s => (s ? new Date(s).toISOString() : '').slice(0, 16); if (!o.status_at || m(o.status_at) === m(old?.status_at)) o.status_at = new Date().toISOString(); o.published_at = o.status === 'published' ? o.status_at : null; }
   if (t === 'commissions'){ if (o.status === 'paid') o.paid_at = o.paid_at || ymd(new Date()); else o.paid_at = null; }
   return o;
 };
@@ -758,7 +806,7 @@ const EXP = {
   vacancies:['Вакансії', () => S.d.vacancies, [['Посада', v => v.title, 18], ['Місто', v => v.city, 10], ['Агенція', v => by('agencies', v.agency_id)?.name, 14], ['Ставка від', v => num(v.rate_min), 7], ['Ставка до', v => num(v.rate_max), 7], ['Тип', v => v.rate_type, 6], ['Графік', v => v.schedule, 15], ['Договір', v => DEAL[v.contract], 0], ['Житло', v => v.housing ? v.housing_details || 'Так' : 'Ні', 12], ['Беруть пари', v => ({ yes:'Так', no:'Ні' })[v.couples], 0], ['Умови', v => v.conditions, 0], ['Детальний опис', v => v.details, 0], ['Статус', v => ST.vacancies[v.status]?.[0], 8], ['Опис', v => v.description, 0]]],
   agencies:['Агенції', () => S.d.agencies, [['Назва', a => a.name, 18], ['Комісія, zł', a => num(a.commission_amount), 8], ['До, zł', a => num(a.commission_amount_max), 7], ['Тип', a => a.commission_type, 6], ['Умова виплати', a => COND[a.payout_condition], 17], ['День виплати', a => num(a.payout_day), 8], ['Фактура', a => a.invoice_required ? 'Так' : 'Ні', 7], ['Контакт', a => a.contact_name, 13], ['Телефон', a => a.phone, 13], ['Посилання', a => a.contact_link, 0], ['Email', a => a.email, 0], ['Активна', a => a.is_active === false ? 'Ні' : 'Так', 0], ['Нотатки', a => a.notes, 0]]],
   pays:['Виплати', () => pays(), [['Кандидат', p => p.c?.full_name, 18], ['Агенція', p => p.a?.name, 16], ['Сума', p => p.amount, 8], ['Валюта', p => p.cur || 'PLN', 6], ['Статус', p => ST.commissions[p.status]?.[0], 10], ['Дата', p => day(p.date), 10], ['Частина', p => ({ '14d':'14 днів', '30d':'30 днів', split_14:'1 з 2', split_30:'2 з 2' })[p.part], 8], ['Нотатки', p => p.m?.notes, 0]]],
-  publications:['Пости', () => S.d.publications, [['Група', p => p.group_name, 20], ['Вакансія', p => vacName(p.vacancy_id), 20], ['Статус', p => ST.publications[p.status]?.[0], 10], ['Заплановано', p => day(p.planned_at), 9], ['Опубліковано', p => day(p.published_at), 9], ['Коментарі', p => num(p.comments_count), 8], ['Реакції', p => num(p.reactions_count), 8], ['Посилання', p => p.post_url || p.group_url, 0], ['Відгуки', p => p.feedback, 0], ['Текст', p => p.post_text, 0]]],
+  publications:['Пости', () => S.d.publications, [['Група', p => p.group_name, 20], ['Вакансія', p => vacName(p.vacancy_id), 20], ['Статус', p => ST.publications[p.status]?.[0], 10], ['Заплановано', p => day(p.planned_at), 9], ['Дата статусу', p => p.status === 'planned' ? null : day(stAt(p)), 9], ['Коментарі', p => num(p.comments_count), 8], ['Реакції', p => num(p.reactions_count), 8], ['Посилання', p => p.post_url || p.group_url, 0], ['Відгуки', p => p.feedback, 0], ['Текст', p => p.post_text, 0]]],
   conversations:['Розмови', () => S.d.conversations, [['Ім’я', x => x.person_name, 14], ['Вакансія', x => vacName(x.vacancy_id), 18], ['Етап', x => ST.conversations[x.status]?.[0], 10], ['Остання відповідь', x => x.last_message, 26], ['Коротко', x => x.summary, 22], ['Востаннє', x => day(x.last_at), 9], ['Посилання', x => x.chat_url, 0]]]
 };
 const num = v => v == null || v === '' ? '' : +v;
@@ -855,9 +903,11 @@ const savedGoal = () => { try { return Number(localStorage.getItem('goal')) || 0
 S.goal = savedGoal();
 const ACT = {
   auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
+  chan:b => S.ch[b.dataset.id] ? chanSheet(b.dataset.id) : chanEdit(b.dataset.id), chanEdit:b => chanEdit(b.dataset.id), chanCopy:b => copy(S.ch[b.dataset.id].contact), botSheet:() => botSheet(),
+  grpGo:b => { S.tab = 'publications'; S.pub = 'groups'; S.fil.publications = b.dataset.id; S.q.publications = S.city.publications = ''; render(); scrollTo(0, 0); }, grpAll:b => { S.fold['g:' + b.dataset.id] = true; render(); },
   fb:() => fbSheet(), fbEdit:() => fbEdit(),
   demo:() => { resetView(); S.demo = true; demoData(); render(); },
-  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.fb = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.fb = null; S.ch = {}; S.bot = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
   go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.pub = 'posts'; S.src = ''; S.lead = ''; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
@@ -927,6 +977,18 @@ const ACT = {
   out:async () => { try { await pushOff(); } catch(e){ console.error(e); } await S.sb.auth.signOut(); close(); }
 };
 const FORM = {
+  chan:async (d, f) => {
+    const k = f.dataset.k, t = x => (d[x] || '').trim() || null, o = { name:t('name')?.slice(0, 100) || null, contact:t('contact')?.slice(0, 200) || null, note:t('note')?.slice(0, 2000) || null };
+    if (k === 'mail' && !/^\S+@\S+\.\S+$/.test(o.contact || '')) return toast('Впиши адресу пошти.');
+    if (k === 'viber'){
+      if (!o.name) return toast('Впиши ім’я або назву.'); if (o.contact && digits(o.contact).length < 9) return toast('Перевір номер телефону.');
+      o.url = t('url') && 'https://' + t('url').replace(/^https?:\/\//i, ''); o.members = t('members') == null ? null : Number(d.members);
+      if (o.url && !/^https:\/\/([a-z0-9-]+\.)*viber\.com\//i.test(o.url)) return toast('Посилання має вести на viber.com.');
+    }
+    if (S.demo) S.ch[k] = { kind:k, ...o, updated_at:new Date().toISOString() };
+    else { const c = (await loadCh())[k], T = S.sb.from('channels'); S.ch[k] = await q((c ? T.update(o).eq('owner_id', c.owner_id).eq('kind', k) : T.insert({ kind:k, ...o })).select().single()); }
+    render(); chanSheet(k); toast('Збережено');
+  },
   fb:async d => {
     const t = k => d[k].trim(), n = k => d[k] === '' ? null : Number(d[k]), name = t('name').slice(0, 100); let url = t('url'); if (!name) return toast('Впиши ім’я.');
     if (url){ url = 'https://' + url.replace(/^https?:\/\//i, ''); if (!/^https:\/\/([a-z0-9-]+\.)*(facebook|fb)\.com(\/|$)/i.test(url)) return toast('Посилання має вести на facebook.com.'); }
@@ -1002,8 +1064,10 @@ document.addEventListener('visibilitychange', async () => { if (document.visibil
 
 async function enter(){
   resetView(); S.loading = true; S.err = ''; render();
-  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.fb = null; } } catch(e){ console.error(e); S.err = errMsg(e); }
+  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.fb = null; S.ch = {}; S.bot = null; } } catch(e){ console.error(e); S.err = errMsg(e); }
   S.loading = false; render();
+  // Стан бота йде з Telegram, тож головна його не чекає
+  if (S.user && !S.demo && !S.err){ S.botWait = true; await loadBot().catch(e => console.error(e)); S.botWait = false; if (S.tab === 'home' && !$('#ovl').innerHTML) render(); }
 }
 async function boot(){
   if (!window.supabase){ S.loading = false; S.err = 'Не вдалося завантажити бібліотеку. Перевір інтернет.'; render(); return; }
