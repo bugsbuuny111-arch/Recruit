@@ -171,7 +171,7 @@ const stOpts = t => Object.entries(ST[t]).map(([k,v]) => [k, v[0]]);
 const COND = { '14d':'14 днів', '30d':'30 днів', split_14_30:'50% + 50% за 14 і 30 днів', hourly:'Погодинно' };
 const vacOpts = () => [...S.d.vacancies].sort((a, b) => (b.status === 'active') - (a.status === 'active')).map(v => [v.id, `${v.title}, ${v.city}${v.status === 'active' ? '' : ` (${ST.vacancies[v.status][0].toLowerCase()})`}`]);
 const agOpts = () => S.d.agencies.map(a => [a.id, a.name]);
-const canOpts = () => S.d.candidates.filter(c => myc(c) || S.d.commissions.some(m => m.candidate_id === c.id)).map(c => [c.id, c.full_name]);
+const canOpts = () => S.d.candidates.map(c => [c.id, c.full_name]);
 // [поле, підпис, тип, обов’язкове, варіанти]
 const FORMS = {
   vacancies:{ one:'вакансія', nw:'Нова вакансія', f:() => [['title','Посада','text',1],['city','Місто','text',1],['agency_id','Агенція','sel',0,agOpts()],[['rate_min','Ставка від, zł/год','num'],['rate_max','Ставка до','num']],['rate_type','Тип ставки','sel',1,[['netto','netto'],['brutto','brutto']]],['schedule','Графік','text'],['contract','Тип договору','sel',0,Object.entries(DEAL)],['housing','Надається житло','chk'],['housing_details','Умови житла','text'],['couples','Беруть пари','sel',0,[['yes','Так'],['no','Ні']]],['conditions','Умови роботи: вага, зміни (видно в боті)','area'],['details','Детальний опис для людей: що робити, виплати, доїзд (видно в боті)','area'],['in_bot','Показувати в Telegram-боті','chk'],['description','Опис (лише для вас)','area'],['status','Статус','sel',1,stOpts('vacancies')]] },
@@ -207,7 +207,7 @@ function errMsg(e){
 const q = async p => { const { data, error } = await p; if (error) throw error; return data; };
 const mine = x => S.demo || !x.owner_id || x.owner_id === S.user?.id;
 const who = x => mine(x) ? '' : S.team.find(m => m.user_id === x.owner_id)?.display_name || 'Партнер';
-// Кандидата веде assigned_to, а якщо порожньо — автор запису. Справи й очікувані виплати рахуються лише за своїми
+// Кандидата веде assigned_to, а якщо порожньо — автор запису. Це лише позначка: справи й виплати спільні
 const me = () => S.demo ? 'me' : S.user?.id;
 const leadOf = c => [c.assigned_to, c.owner_id].find(id => id && S.team.some(m => m.user_id === id)) || me();
 const myc = c => leadOf(c) === me();
@@ -247,14 +247,15 @@ function autoPays(c){
     return earned(c, reached) && { c, a, t, part, days, reached, status:'expected', amount:w === 1 ? sum : part === 'split_14' ? half : sum - half, date:payDate(reached, t.payout_day) };
   }).filter(Boolean);
 }
-const pays = () => [...S.d.commissions.map(m => ({ m, c:by('candidates', m.candidate_id), a:by('agencies', m.agency_id), part:m.part, status:m.status, amount:+m.amount, cur:m.currency, date:m.status === 'paid' ? m.paid_at : m.due_date })), ...S.d.candidates.filter(myc).flatMap(autoPays)];
+const pays = () => [...S.d.commissions.map(m => ({ m, c:by('candidates', m.candidate_id), a:by('agencies', m.agency_id), part:m.part, status:m.status, amount:+m.amount, cur:m.currency, date:m.status === 'paid' ? m.paid_at : m.due_date })), ...S.d.candidates.flatMap(autoPays)];
 const total = l => l.reduce((s, x) => s + x.amount, 0);
 const expected = () => pays().filter(p => p.status === 'expected');
 
 // ───── Дані ─────
+const loadFb = async () => (await q(S.sb.from('fb_accounts').select('*').order('updated_at').limit(1)))[0] || null; // одна картка на команду
 async function loadAll(){
   if (S.demo) return;
-  const [team, apps, fb, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), q(S.sb.from('applications').select('id,candidate_id,vacancy_id,created_at').order('created_at', { ascending:false })), q(S.sb.from('fb_accounts').select('*').maybeSingle()), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
+  const [team, apps, fb, ...r] = await Promise.all([q(S.sb.from('team_members').select('user_id,display_name')), q(S.sb.from('applications').select('id,candidate_id,vacancy_id,created_at').order('created_at', { ascending:false })), loadFb(), ...TABLES.map(t => q(S.sb.from(t).select('*').order('created_at', { ascending:false })))]);
   S.team = team; S.apps = apps; S.fb = fb;
   TABLES.forEach((t, i) => S.d[t] = r[i]);
 }
@@ -489,7 +490,7 @@ function agList(){
 function viewPays(){
   const all = pays(), exp = all.filter(p => p.status === 'expected'), mon = ymd(new Date()).slice(0, 7), inMon = p => (p.date || '').startsWith(mon);
   const got = total(all.filter(p => p.status === 'paid' && inMon(p))), soon = total(exp.filter(inMon)), g = S.goal, pc = x => Math.min(100, x / g * 100), f = S.fil.commissions;
-  const hired = S.d.candidates.filter(c => myc(c) && worked(c) && !paidParts(c).length), noDate = hired.filter(noDates), noTerm = hired.filter(c => !noDates(c) && noTerms(c));
+  const hired = S.d.candidates.filter(c => worked(c) && !paidParts(c).length), noDate = hired.filter(noDates), noTerm = hired.filter(c => !noDates(c) && noTerms(c));
   const why = c => { const a = termsOf(c); return !a ? 'Вкажи агенцію' : a.commission_amount != null && a.payout_condition === 'hourly' ? 'Погодинно: додай суму вручну' : `Додай умови агенції ${a.name}`; };
   return `<div class="card hero" style="padding:18px"><p class="mute">Очікується</p><b>${money(total(exp))}</b>
     ${g ? `<div class="bar" role="img" aria-label="Виплачено ${money(got)} з цілі ${money(g)}"><i style="width:${pc(got)}%"></i><i style="width:${Math.min(100 - pc(got), pc(soon))}%"></i></div><div class="row sp"><span class="small mute">Цього місяця виплачено ${money(got)} із ${money(g)}${soon ? `, ще чекаємо ${money(soon)}` : ''}</span><button class="linkb" style="flex:none" data-act="goal">Ціль</button></div>` : '<button class="linkb" style="margin:4px 0 -8px -4px" data-act="goal">Поставити ціль на місяць</button>'}</div>
@@ -509,8 +510,8 @@ function viewCom(){
 }
 // Справи на сьогодні: рахуються з наявних записів, окремо не зберігаються
 function tasks(){
-  const D = { ...S.d, candidates:S.d.candidates.filter(myc) }, now = ymd(new Date()), out = [], late = d => d < now;
-  const add = (icon, title, text, act, o = {}) => out.push({ icon, title, text, act, ...o });
+  const D = S.d, now = ymd(new Date()), out = [], late = d => d < now;
+  const add = (icon, title, text, act, o = {}) => { const c = by('candidates', (act.match(/data-id="([^"]+)"/) || [])[1]); out.push({ icon, title, text:text + (c && !myc(c) ? ' • веде ' + nameOf(leadOf(c)) : ''), act, ...o }); };
   const waits = c => c.status === 'new' && (c.tags || []).includes(WAIT) && !(c.next_call > now);
   D.candidates.filter(waits).forEach(c => add(ava(c), c.full_name, 'Чекає вас: готовий(-а) говорити', at('call', 'candidates', c.id), { late:true, tel:digits(c.phone) }));
   D.candidates.filter(c => (c.tags || []).includes('Просить видалити дані')).forEach(c => add(ava(c), c.full_name, 'Просить видалити свої дані', at('open', 'candidates', c.id), { late:true }));
@@ -539,7 +540,7 @@ function viewToday(){
 function viewHome(){
   const D = S.d, exp = total(expected()), mon = ymd(new Date()).slice(0, 7);
   const paid = D.commissions.filter(m => m.status === 'paid' && (m.paid_at || '').startsWith(mon)).reduce((a, m) => a + +m.amount, 0);
-  const fresh = D.candidates.filter(c => c.status === 'new' && myc(c)), pl = D.publications.filter(p => p.status === 'planned' && !(p.planned_at && ymd(new Date(p.planned_at)) <= ymd(new Date()))).sort(byPlan).slice(0, 4);
+  const fresh = D.candidates.filter(c => c.status === 'new'), pl = D.publications.filter(p => p.status === 'planned' && !(p.planned_at && ymd(new Date(p.planned_at)) <= ymd(new Date()))).sort(byPlan).slice(0, 4);
   const st = (i, c, n, l, tab, f) => `<button class="card" data-act="go" data-id="${tab}" data-f="${f}">${tile(i, c)}<b>${n}</b><span class="row"><span>${l}</span>${GO}</span></button>`;
   return `<div class="stats">${st('case', '', D.vacancies.filter(v => v.status === 'active').length, 'Активні вакансії', 'vacancies', 'active')}${st('add', 'gr', fresh.length, 'Нові кандидати', 'candidates', 'new')}${st('zl', 'pu', money(exp), 'Очікувані комісії', 'commissions', 'expected')}${st('cash', 'sk', money(paid), 'Виплачено цього місяця', 'commissions', 'paid')}</div>
   ${!D.vacancies.length && !D.candidates.length ? `<div class="card" style="margin-top:16px"><h3>З чого почати</h3><p class="mute" style="margin-top:6px">${D.agencies.length ? 'Агенції вже є. Додай першу вакансію й вибери в ній агенцію.' : 'Додай агенцію, потім першу вакансію.'} Текст поста застосунок складе з неї сам.</p>${D.agencies.length ? '' : `<button class="btn w" data-act="add" data-t="agencies">${F.org}Додати агенцію</button>`}<button class="btn ${D.agencies.length ? '' : 'ghost a '}w" data-act="add" data-t="vacancies">${F.case}Додати вакансію</button></div>` : ''}
@@ -609,7 +610,7 @@ function fbSheet(){
   ${x.note ? `<div class="card" style="margin-top:12px"><b>Нотатка</b><p style="margin-top:4px;white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}
   ${u ? `<a class="btn w" style="margin-top:14px" href="${esc(u)}" target="_blank" rel="noopener noreferrer">Відкрити Facebook</a>` : ''}<button class="btn ghost w" data-act="fbEdit">Редагувати</button>`, { icon:fbAva(x, 'big'), sub:'Акаунт Facebook' });
 }
-const fbEdit = () => sheet('Акаунт Facebook', `<form data-form="fb">${FBF.map(f => field(f, S.fb || {})).join('')}<p class="mute small" style="margin-top:10px">Картку видно лише вам. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
+const fbEdit = () => sheet('Акаунт Facebook', `<form data-form="fb">${FBF.map(f => field(f, S.fb || {})).join('')}<p class="mute small" style="margin-top:10px">Картка спільна для команди. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
 const DEF = { vacancies:{ status:'active', rate_type:'netto', in_bot:true }, candidates:{ status:'new' }, publications:{ status:'planned' }, conversations:{ status:'new' }, commissions:{ status:'expected' }, agencies:{ commission_type:'netto', is_active:true } };
 function editSheet(t, id, pre = {}){
   if (t === 'publications' && !S.d.vacancies.length) return toast('Спершу додай вакансію.');
@@ -637,7 +638,7 @@ function openSheet(t, id){
     if ((x.paid_parts || []).some(k => !seen.includes(k))) r.push(dr('ok', 'gr', 'Виплати', 'Частину вже відмітив партнер'));
     if (worked(x) && !noTerms(x)) r.push(dr('zl', 'gr', 'Умови', termsText(termsOf(x))));
     extra = (x.tags?.length ? `<div class="tags" style="margin-top:12px">${tagsHtml(x)}</div>` : '') + (oldTerms(x) ? `<div class="banner info" style="margin-top:12px"><span>Агенція вже має інші умови: ${esc(termsText(agOf(x)))}. Для цього кандидата діють ті, що були на старті.</span><button class="linkb" data-act="newTerms" data-id="${esc(id)}">Взяти нові</button></div>` : '') + (noDates(x) ? `<button class="btn w" data-act="start" data-id="${esc(id)}">${F.cal}${x.start_date ? 'Вказати останній день' : 'Вказати дату старту'}</button>` : '') + (pl.length ? `<div class="card" style="margin-top:12px"><h3 style="margin-bottom:4px">Виплати</h3>${pl.map(payRow).join('')}</div>` : '');
-    a = [p && L('phone', 'tel:' + p, 'Подзвонити'), p && L('chat', 'sms:' + p, 'Повідомлення', 'ghost a'), /^https:\/\/t\.me\/\w+$/.test(x.messenger || '') && L('send', x.messenger, 'Написати в Telegram', 'ghost a full', 1), A('give', 'send', 'Передати', 'ghost a'), myc(x) && A('mkcom', 'zl', 'Комісія', 'ghost a'), A('tags', 'pen', 'Мітки', 'ghost a'), S.team.length > 1 && A('leadSet', 'users', 'Хто веде', 'ghost a'), A('call', 'cal', 'Запланувати дзвінок', 'ghost a full')].filter(Boolean); }
+    a = [p && L('phone', 'tel:' + p, 'Подзвонити'), p && L('chat', 'sms:' + p, 'Повідомлення', 'ghost a'), /^https:\/\/t\.me\/\w+$/.test(x.messenger || '') && L('send', x.messenger, 'Написати в Telegram', 'ghost a full', 1), A('give', 'send', 'Передати', 'ghost a'), A('mkcom', 'zl', 'Комісія', 'ghost a'), A('tags', 'pen', 'Мітки', 'ghost a'), S.team.length > 1 && A('leadSet', 'users', 'Хто веде', 'ghost a'), A('call', 'cal', 'Запланувати дзвінок', 'ghost a full')].filter(Boolean); }
   if (t === 'publications'){ title = x.group_name; icon = jobTile(vac, 1); const u = safeUrl(x.group_url); r = [dr('case', 'pu', 'Вакансія', vac?.title), dr('clock', '', 'Заплановано', x.planned_at && fDT(x.planned_at)), dr('ok', 'gr', 'Опубліковано', x.published_at && fDT(x.published_at)), x.comments_count != null && dr('chat', '', 'Коментарі', String(x.comments_count)), x.reactions_count != null && dr('users', 'pu', 'Реакції', String(x.reactions_count)), dr('man', 'or', 'Розмови', nTalk(x) && String(nTalk(x))), dr('doc', 'sk', 'Відгуки', x.feedback), dr('clock', '', 'Статистика', x.stats_at && fDT(x.stats_at))]; const pu = safeUrl(x.post_url); extra = x.post_text ? `<div class="txt">${esc(x.post_text)}</div>` : ''; a = [x.post_text && A('cpost', 'doc', 'Скопіювати'), pu && L('mega', pu, 'Відкрити пост', 'ghost a', 1), u && L('users', u, 'Відкрити групу', 'ghost a', 1)].filter(Boolean); }
   if (t === 'conversations'){ title = x.person_name; icon = ava({ id, full_name:x.person_name }); const u = safeUrl(x.chat_url), c = by('candidates', x.candidate_id);
     r = [dr('case', 'pu', 'Вакансія', vac?.title), dr('mega', 'or', 'Пост', by('publications', x.publication_id)?.group_name), dr('clock', '', 'Востаннє', x.last_at && fDT(x.last_at)), dr('chat', '', 'Відповідь', x.last_message), dr('doc', 'sk', 'Коротко', x.summary)];
@@ -646,7 +647,7 @@ function openSheet(t, id){
   const o = ST[t] ? stOpts(t) : [], cls = o.length > 3 ? 'chip' : '';
   const st = o.length ? `<div class="${cls ? 'chips' : 'seg'}">${o.map(([k, l]) => `<button class="${cls} ${x.status === k ? 'on' : ''}" aria-pressed="${x.status === k}" ${at('st', t, id)} data-v="${k}">${l}</button>`).join('')}</div>` : '';
   r = r.filter(Boolean).join('');
-  sheet(title, `${st}${r ? `<div class="card det">${r}</div>` : ''}${extra}${a.length ? `<div class="acts">${a.join('')}</div>` : ''}<div class="acts">${A('edit', 'pen', 'Редагувати', 'ghost full')}${mine(x) ? A('del', 'bin', 'Видалити', 'danger full') : ''}</div>`, { icon, sub:x.created_at && 'Створено ' + fD(ymd(new Date(x.created_at))) });
+  sheet(title, `${st}${r ? `<div class="card det">${r}</div>` : ''}${extra}${a.length ? `<div class="acts">${a.join('')}</div>` : ''}<div class="acts">${A('edit', 'pen', 'Редагувати', 'ghost full')}${mine(x) || ['publications', 'conversations', 'commissions'].includes(t) ? A('del', 'bin', 'Видалити', 'danger full') : ''}</div>`, { icon, sub:x.created_at && 'Створено ' + fD(ymd(new Date(x.created_at))) });
   $('#ovl .chip.on')?.scrollIntoView({ block:'nearest', inline:'center' });
 }
 // Порівнюємо останні 9 цифр, тож +48 і пробіли не заважають
@@ -669,8 +670,8 @@ async function setTags(id, tags){
   await save('candidates', id, { tags }); render(); tagSheet(id);
 }
 function leadSheet(id){
-  const c = by('candidates', id), sum = total(autoPays(c)), cur = leadOf(c);
-  sheet('Хто веде кандидата?', `<p class="mute">Дзвінки, нагадування й очікувані виплати бачить у себе той, хто веде.${sum ? ` Разом із кандидатом перейде очікувана виплата ${money(sum)}.` : ''}</p><div class="acts">${S.team.map(m => `<button class="btn full ${m.user_id === cur ? '' : 'ghost a'}" aria-pressed="${m.user_id === cur}" data-act="leadTo" data-id="${esc(id)}" data-v="${esc(m.user_id)}">${F.man}${esc(m.user_id === me() ? 'Я' : m.display_name)}${m.user_id === cur ? ' • зараз' : ''}</button>`).join('')}</div>`, { icon:ava(c), sub:c.full_name });
+  const c = by('candidates', id), cur = leadOf(c);
+  sheet('Хто веде кандидата?', `<p class="mute">Дзвінки, нагадування й виплати спільні, їх бачите обоє. Тут лише позначка, хто займається людиною.</p><div class="acts">${S.team.map(m => `<button class="btn full ${m.user_id === cur ? '' : 'ghost a'}" aria-pressed="${m.user_id === cur}" data-act="leadTo" data-id="${esc(id)}" data-v="${esc(m.user_id)}">${F.man}${esc(m.user_id === me() ? 'Я' : m.display_name)}${m.user_id === cur ? ' • зараз' : ''}</button>`).join('')}</div>`, { icon:ava(c), sub:c.full_name });
 }
 function callSheet(id){
   const c = by('candidates', id), p = digits(c.phone), now = ymd(new Date()), pick = (n, l) => `<button class="btn ghost a" data-act="callOn" data-id="${esc(id)}" data-v="${plus(now, n)}">${l}</button>`;
@@ -686,7 +687,6 @@ function startSheet(id){
 }
 function paySheet(id, part){
   const c = by('candidates', id), p = autoPays(c).find(x => x.part === part); if (!p) return;
-  if (!myc(c)) return toast('Виплату відмічає той, хто веде кандидата.');
   sheet('Відмітити виплату', `<div class="card det">${dr('org', 'sk', 'Агенція', p.a.name)}${dr('clock', 'or', p.days + ' днів', fD(p.reached) + (p.reached <= ymd(new Date()) ? ' ✓' : ''))}${dr('cal', '', 'Виплата', fD(p.date))}${dr('doc', 'pu', 'Фактура', p.t.invoice_required ? 'Потрібна' : '')}</div>
   <form data-form="pay" data-id="${esc(id)}" data-part="${part}"><div class="two"><div><label class="f" for="pa">Сума, zł</label><input id="pa" name="amount" type="number" min="0" step="0.01" inputmode="decimal" required value="${p.amount}"></div><div><label class="f" for="pd">Виплачено</label><input id="pd" name="paid_at" type="date" required value="${ymd(new Date())}"></div></div>${p.t.commission_amount_max ? `<p class="small mute" style="margin-top:8px">Вилка ${esc(fee(p.t))}: рахуємо за меншою сумою. Впиши, скільки виплатили.</p>` : ''}<button class="btn w" style="margin-top:18px">${F.ok}Виплачено</button></form>
   <button class="btn ghost a w" ${at('open', 'candidates', id)}>${F.man}Картка кандидата</button>`, { icon:ava(c), sub:c.full_name });
@@ -702,7 +702,7 @@ const stamp = (t, o, old) => {
 const copy = async s => { try { await navigator.clipboard.writeText(s); toast('Скопійовано'); } catch(e){ toast('Не вдалося скопіювати. Виділи текст вручну.'); } };
 function settings(){
   const k = S.keys, h = x => `<div class="sec"><h3>${x}</h3></div>`;
-  sheet('Налаштування', `${S.team.length > 1 ? `${h('Спільна робота')}<div class="card"><p class="small mute">Разом із: ${esc(S.team.filter(m => m.user_id !== me()).map(m => m.display_name).join(', '))}. Вакансії, агенції та кандидати спільні, у кожного кандидата видно, хто його веде. Пости, розмови й комісії в кожного свої.</p>${S.demo ? '' : `<form data-form="me"><label class="f" for="mn">Моє ім’я для партнера</label><div class="row"><input id="mn" name="name" required maxlength="40" value="${esc(S.team.find(m => m.user_id === S.user.id)?.display_name)}"><button class="btn">OK</button></div></form>`}</div>` : ''}
+  sheet('Налаштування', `${S.team.length > 1 ? `${h('Спільна робота')}<div class="card"><p class="small mute">Разом із: ${esc(S.team.filter(m => m.user_id !== me()).map(m => m.display_name).join(', '))}. Усе спільне: вакансії, агенції, кандидати, пости, розмови, комісії й картка Facebook. У кандидата видно, хто його веде. Ключ для Muse у кожного свій.</p>${S.demo ? '' : `<form data-form="me"><label class="f" for="mn">Моє ім’я для партнера</label><div class="row"><input id="mn" name="name" required maxlength="40" value="${esc(S.team.find(m => m.user_id === S.user.id)?.display_name)}"><button class="btn">OK</button></div></form>`}</div>` : ''}
   ${h('Muse')}<div class="card"><p class="small mute">Muse бачить вакансії, пости, комісії та кандидатів без прізвищ, контактів і нотаток. Він записує розмови й статистику постів. Видаляти він нічого не може.</p>
   ${k.map(x => `<div class="row" style="margin-top:12px">${tile('key', 'pu')}<span class="g">${esc(x.name)} · <span class="mute">••••••••</span><br><small class="mute">створено ${fDay(x.created_at)} • ${x.last_used_at ? 'використано ' + fDT(x.last_used_at) : 'ще не використовувався'}</small></span><button class="linkb" data-act="revoke" data-id="${esc(x.id)}">Відкликати</button></div>`).join('')}
   ${S.demo ? '<p class="small" style="margin-top:8px">Ключ можна створити після входу.</p>' : `<button class="btn ghost a w" style="margin-top:14px" data-act="newkey">${F.key}Створити ключ для Muse</button>`}</div>
@@ -859,7 +859,7 @@ const ACT = {
   demo:() => { resetView(); S.demo = true; demoData(); render(); },
   exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.fb = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
-  go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.pub = 'posts'; S.src = ''; S.lead = S.team.length > 1 ? me() : ''; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
+  go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.pub = 'posts'; S.src = ''; S.lead = ''; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
   city:b => { const { t, id } = b.dataset, x = $('.cities').scrollLeft; S.city[t] = S.city[t] === id ? '' : id; render(); const c = $('.cities'); if (c){ c.scrollLeft = x; $('.city.on')?.scrollIntoView({ block:'nearest', inline:'nearest' }); } },
   clear:b => { S.q[b.dataset.t] = S.city[b.dataset.t] = ''; render(); },
@@ -931,7 +931,8 @@ const FORM = {
     const t = k => d[k].trim(), n = k => d[k] === '' ? null : Number(d[k]), name = t('name').slice(0, 100); let url = t('url'); if (!name) return toast('Впиши ім’я.');
     if (url){ url = 'https://' + url.replace(/^https?:\/\//i, ''); if (!/^https:\/\/([a-z0-9-]+\.)*(facebook|fb)\.com(\/|$)/i.test(url)) return toast('Посилання має вести на facebook.com.'); }
     const o = { name, url:url || null, friends:n('friends'), group_count:n('group_count'), note:t('note').slice(0, 2000) || null };
-    S.fb = S.demo ? { ...o, updated_at:new Date().toISOString() } : await q(S.sb.from('fb_accounts').upsert({ owner_id:S.user.id, ...o }).select().single());
+    if (S.demo) S.fb = { ...o, updated_at:new Date().toISOString() };
+    else { const c = await loadFb(), T = S.sb.from('fb_accounts'); S.fb = await q((c ? T.update(o).eq('owner_id', c.owner_id) : T.insert(o)).select().single()); }
     render(); fbSheet(); toast('Збережено');
   },
   bot:async d => { const o = { id:true, owner_id:d.owner_id || me(), admin_name:d.admin_name.trim(), admin_contact:d.admin_contact.trim(), enabled:!!d.enabled }; if (o.admin_name.length < 2 || o.admin_contact.length < 5) return toast('Заповни обидва поля.'); await q(S.sb.from('bot_config').upsert(o)); await loadBot(); settings(); toast('Збережено'); },
