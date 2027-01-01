@@ -663,7 +663,7 @@ function chanSheet(k){
   ${x.note ? `<div class="card" style="margin-top:12px"><b>Нотатка</b><p style="margin-top:4px;white-space:pre-wrap">${esc(x.note)}</p></div>` : ''}
   <div class="acts">${go}${x.contact ? `<button class="btn ghost a full" data-act="chanCopy" data-id="${k}">Скопіювати ${k === 'mail' ? 'адресу' : 'номер'}</button>` : ''}<button class="btn ghost full" data-act="chanEdit" data-id="${k}">Редагувати</button></div>`, { icon:tile(C.i, C.c, 1), sub:'Канал зв’язку' });
 }
-const chanEdit = k => sheet(CHAN[k].n, `<form data-form="chan" data-k="${k}">${CHAN[k].f().map(f => field(f, S.ch[k] || {})).join('')}<p class="mute small" style="margin-top:10px">Картка спільна для команди. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
+const chanEdit = k => sheet(CHAN[k].n, `<form data-form="chan" data-k="${k}">${CHAN[k].f().map(f => field(f, S.ch[k] || {})).join('')}<p class="mute small" style="margin-top:10px">${k === 'mail' ? 'Адресу' : 'Номер'} бачать люди в боті: «Зв’язатися з рекрутером»${k === 'mail' ? '' : ' (кнопки Viber і Telegram)'}. Нотатку бачите лише ви. Картка спільна для команди. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
 const WORK = { store:'склад', lift:'навантажувач', prod:'виробництво', food:'харчове виробництво', other:'інша робота' };
 const anyCity = s => s || 'Будь-яке місто';
 const wantText = w => [anyCity(w.city), WORK[w.kind], w.housing && 'з житлом', w.pair && 'для пари'].filter(Boolean).join(', ');

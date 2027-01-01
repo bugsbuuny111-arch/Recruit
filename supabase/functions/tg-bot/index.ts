@@ -27,7 +27,7 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&a
 const btn = (text: string, data: string) => ({ text, callback_data: data });
 const say = (id: number, text: string, rows?: Any[][], extra: Any = {}) => tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(rows ? { reply_markup: { inline_keyboard: rows } } : {}), ...extra });
 const t = (u: Any) => TX[langOf(u)];
-const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).mine, "mine")], [btn(t(u).lang, "lang")]];
+const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).mine, "mine")], [btn(t(u).contact, "contact")], [btn(t(u).lang, "lang")]];
 const rate = (v: Any, h: string) => v.rate_min == null && v.rate_max == null ? "" : `${[v.rate_min, v.rate_max].filter((x) => x != null).map((x) => String(+x).replace(".", ",")).join("–")} zł/${h} ${v.rate_type}`;
 const cut = (s: string, n: number) => s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
 const DEAL: Record<string, string> = { zlecenie: "umowa zlecenie", o_prace: "umowa o pracę", tymczasowa: "praca tymczasowa", b2b: "B2B" };
@@ -121,6 +121,15 @@ async function subs(u: Any, head = "") {
   const x = t(u), l = must(await sb.rpc("bot_sub_list", { p_tg: u.tg_id })) as Any[], h = head && head + "\n\n";
   return ask(u, h + (l.length ? `<b>${x.subs}</b>\n\n` + l.map((s, i) => `${i + 1}. ${label(s, x)}`).join("\n") : x.nosubs),
     [...pairUp(l.map((s, i) => btn(`🗑 ${i + 1}. ${cut(s.city || x.anycity.slice(3), 20)}`, "x:" + s.id))), ...(l.length < 5 ? [[btn(x.add, "subadd")]] : []), ...(l.length > 1 ? [[btn(x.off, "suboff")]] : []), [btn(x.back, "home")]]);
+}
+// Контакти рекрутера з карток «Пошта» і «Viber» у застосунку. Telegram — той самий номер, що й Viber
+const PAGE = "https://bugsbuuny111-arch.github.io/Recruit/kontakt.html#"; // кнопки Telegram не відкривають viber: і mailto:
+async function contacts(u: Any) {
+  const x = t(u), r = ((must(await sb.rpc("bot_contacts")) as Any[]) || [])[0] || {}, d = String(r.phone || "").replace(/\D/g, "").replace(/^00/, ""), n = d.length === 9 ? "48" + d : d;
+  const phone = n.length > 9 && n.length < 16 ? n : "", mail = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(r.mail || "") ? r.mail : "", url = (text: string, to: string) => [{ text, url: to }], q = "&l=" + langOf(u);
+  if (!phone && !mail) return ask(u, x.nocontact, [[btn(x.back, "home")]]);
+  return ask(u, [`<b>${x.where}</b>\n`, phone && `📱 +${phone} (Telegram, Viber)`, mail && `✉️ ${esc(mail)}`].filter(Boolean).join("\n"),
+    [...(phone ? [url("✈️ Telegram", `https://t.me/+${phone}?text=${encodeURIComponent(x.hi)}`), url("💜 Viber", `${PAGE}viber=${phone}${q}`)] : []), ...(mail ? [url("✉️ " + x.mail, `${PAGE}mail=${encodeURIComponent(mail)}${q}`)] : []), [btn(x.back, "home")]]);
 }
 // Короткий рядок вакансії для порівняння
 const line = (v: Any, i: number, x: Any) => `${i + 1}. <b>${esc(cut(v.title, 60))}</b>, ${esc(cut(v.city, 40))}\n${[rate(v, x.hour), v.schedule && cut(v.schedule, 60), v.housing ? "🏠 " + cut(v.housing_details || x.given, 60) : x.nohouse].filter(Boolean).map(esc).join(" • ")}`;
@@ -241,6 +250,7 @@ async function handle(up: Any) {
   if (cmd === "/start" || act === "home") { await save(u, { step: "" }); return ask(u, x.hello, home(u)); }
   if (cmd === "/jobs" || act === "find") { u.data = { ...u.data, sub: false }; return askCity(u); }
   if (cmd === "/alerts" || act === "subs") { await save(u, { step: "", data: { ...u.data, sub: false } }); return subs(u); }
+  if (cmd === "/contact" || act === "contact") { await save(u, { step: "" }); return contacts(u); }
   if (act === "subadd") { u.data = { ...u.data, sub: true }; return askCity(u); }
   if (act === "sub") return subscribe(u);
   if (act === "subcity") { const c = u.data.typed; if (!c) return say(id, x.old, home(u)); await save(u, { step: "", data: { sub: true, city: key(c), name: c } }); return askKind(u); }
@@ -304,7 +314,7 @@ let ready: Promise<string> | null = null;
 const connect = () => ready ??= (async () => {
   const me = await tg("getMe");
   await tg("setWebhook", { url: Deno.env.get("SUPABASE_URL") + "/functions/v1/tg-bot", secret_token: await hook(), allowed_updates: ["message", "callback_query"] });
-  const cmds = (l: keyof typeof TX) => ["jobs", "alerts", "my", "lang", "delete"].map((command, i) => ({ command, description: TX[l].cmd[i] }));
+  const cmds = (l: keyof typeof TX) => ["jobs", "alerts", "my", "contact", "lang", "delete"].map((command, i) => ({ command, description: TX[l].cmd[i] }));
   await Promise.all([tg("setMyCommands", { commands: cmds("uk") }), ...LANGS.map(([l]) => tg("setMyCommands", { commands: cmds(l), language_code: l }))]);
   return me.username as string;
 })().catch((e) => { ready = null; throw e; });

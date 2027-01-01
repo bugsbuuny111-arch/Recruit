@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- Кнопки Telegram-бота не відкривають Viber і пошту напряму, тому ведуть сюди. Контакт приходить в адресі після # і нікуди не надсилається. -->
+<html lang="uk"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Rekrutacja</title><link rel="icon" href="rekrutacja-c-192.png">
+<style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:17px/1.45 system-ui,sans-serif;color:#111a33;background:linear-gradient(160deg,#e6ecfb,#d9dcfa 55%,#d6eaf3)}main{width:min(360px,calc(100vw - 32px));box-sizing:border-box;background:rgba(255,255,255,.8);border:1px solid #fff;border-radius:28px;padding:24px;text-align:center;box-shadow:0 10px 30px rgba(40,65,140,.16)}img{border-radius:18px}h1{font-size:22px;margin:12px 0 4px}p{margin:0 0 18px;font-size:19px;font-weight:600;overflow-wrap:anywhere}a,button{display:block;width:100%;box-sizing:border-box;min-height:52px;border-radius:18px;font:600 17px/52px system-ui,sans-serif;text-decoration:none;border:0;cursor:pointer;margin-top:10px}a{background:linear-gradient(#2f86fa,#1062e0);color:#fff}button{background:#fff;color:#0a55c8}[hidden]{display:none}</style></head>
+<body><main><img src="rekrutacja-c-192.png" alt="" width="72" height="72"><h1 id="h"></h1><p id="v"></p><a id="go" hidden></a><button id="cp" type="button" hidden></button></main>
+<script>
+const T = { uk:['Зв’язок із рекрутером', 'Відкрити Viber', 'Написати листа', 'Скопіювати', 'Скопійовано', 'Посилання неповне. Поверніться в бот і натисніть кнопку ще раз.'],
+  pl:['Kontakt z rekruterem', 'Otwórz Viber', 'Napisz e-mail', 'Kopiuj', 'Skopiowano', 'Link jest niepełny. Wróć do bota i naciśnij przycisk jeszcze raz.'],
+  ru:['Связь с рекрутером', 'Открыть Viber', 'Написать письмо', 'Скопировать', 'Скопировано', 'Ссылка неполная. Вернитесь в бот и нажмите кнопку ещё раз.'],
+  en:['Contact the recruiter', 'Open Viber', 'Write an email', 'Copy', 'Copied', 'The link is incomplete. Go back to the bot and tap the button again.'] };
+const $ = i => document.getElementById(i);
+function show(){
+  const p = new URLSearchParams(location.hash.slice(1)), l = Object.hasOwn(T, p.get('l') || '') ? p.get('l') : 'uk', x = T[l], n = /^\d{9,15}$/.test(p.get('viber') || '') && p.get('viber'), m = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(p.get('mail') || '') && p.get('mail'), v = n ? '+' + n : m || '';
+  document.documentElement.lang = l; $('h').textContent = x[0]; $('v').textContent = v || x[5]; $('go').hidden = $('cp').hidden = !v; if (!v) return;
+  $('go').href = n ? 'viber://chat?number=%2B' + n : 'mailto:' + encodeURIComponent(m).replace('%40', '@'); $('go').textContent = n ? x[1] : x[2];
+  $('cp').textContent = x[3]; $('cp').onclick = async () => { try { await navigator.clipboard.writeText(v); $('cp').textContent = x[4]; } catch(e){ getSelection().selectAllChildren($('v')); } };
+}
+show(); addEventListener('hashchange', show);
+</script></body></html>
