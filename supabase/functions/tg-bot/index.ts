@@ -159,6 +159,33 @@ async function run() {
   }
   if (due.length) must(await sb.rpc("bot_done", { p_ids: due }));
 }
+// Повідомлення рекрутера із застосунку. Викликати може будь-хто: текст уже в базі, і кожен іде лише раз
+async function send() {
+  const l = must(await sb.rpc("bot_outbox")) as Any[]; if (!l.length) return;
+  const cfg = must(await sb.from("bot_config").select("admin_name").maybeSingle()), all = l.some((m) => m.vacancy_id) ? await vacancies() : [];
+  const done = async (id: string, error?: string) => must(await sb.rpc("bot_sent_msg", error ? { p_id: id, p_error: error } : { p_id: id }));
+  for (const m of l) {
+    const u = { tg_id: m.tg_id, lang: m.lang, data: {} }, x = t(u), v = all.find((y) => y.id === m.vacancy_id), head = `${MARK} <b>${x.from}</b> (${esc(cfg?.admin_name)})`;
+    try {
+      if (!m.body && !v) { await done(m.id, "fail"); continue; } // вакансію встигли закрити
+      await say(m.tg_id, `${head}\n\n${m.body ? esc(m.body) : x.offer}\n\n<i>${x.answer}</i>`);
+      if (v) await sendCard(u, v, all).catch((e) => console.error("offer", (e as Error).message)); // текст уже дійшов, удруге не шлемо
+      await done(m.id); await wait(60);
+    } catch (e) {
+      const s = (e as Error).message || String(e); console.error("send", s);
+      if (/: (403|400 Bad Request: chat not found)/.test(s)) { await done(m.id, "blocked"); must(await sb.rpc("bot_sub_del", { p_tg: m.tg_id })); }
+      else if (/: 400 /.test(s)) await done(m.id, "fail"); // решту повторить розклад
+    }
+  }
+}
+const MARK = "💬";
+// Відповідь людини рекрутеру. null: листування ще не було
+async function hear(u: Any, msg: Any): Promise<unknown> {
+  const x = t(u), own = msg.contact?.user_id === u.tg_id && msg.contact.phone_number, body = String(msg.text || (own ? "📱 +" + String(own).replace(/\D/g, "") : "")).trim();
+  const r = must(await sb.rpc("bot_hear", { p_tg: u.tg_id, p_body: body || null }));
+  if (r === "none") return null;
+  return r === "ask" ? say(u.tg_id, x.onlytext) : r === "limit" ? say(u.tg_id, x.slow) : r === "first" ? say(u.tg_id, x.passed) : true;
+}
 async function results(u: Any, from = 0) {
   const x = t(u), d = u.data, all = await vacancies(), l = all.filter((v) => inCity(v, d.city) && fits(v, ofData(d)))
     .sort((a, b) => d.who === "pair" ? +(b.couples === "yes") - +(a.couples === "yes") : 0);
@@ -247,6 +274,8 @@ async function handle(up: Any) {
   if (act === "no") { await save(u, { step: "" }); return say(id, x.refused, home(u)); }
   if (act) return say(id, x.old, home(u));
 
+  // Відповідь саме на повідомлення рекрутера важливіша за будь-яке питання бота
+  if (String(msg.reply_to_message?.text || "").startsWith(MARK) && await hear(u, msg)) return;
   if (u.step === "city" && text) {
     const l = await vacancies(), c = cities(l), k = key(text), name = text.replace(/\s+/g, " "), real = /^\p{L}[\p{L} .'’()-]{1,39}$/u.test(name);
     const hit = c.find((y) => y.k === k) || (real && l.some((v) => inCity(v, k)) ? { k, name } : undefined) || (k.length > 2 ? c.find((y) => y.k.startsWith(k)) : undefined);
@@ -265,6 +294,7 @@ async function handle(up: Any) {
     if (n.length < 9 || n.length > 15 || /\p{L}/u.test(raw)) return say(id, x.badphone);
     await save(u, { phone: "+" + (n.length === 9 ? "48" + n : n) }); return apply(u, cfg);
   }
+  if (!text.startsWith("/") && await hear(u, msg)) return;
   return say(id, x.menu, home(u));
 }
 
@@ -284,8 +314,8 @@ Deno.serve(async (req) => {
   const p = new URL(req.url).searchParams;
   if (req.method === "GET" && p.has("card")) { try { return await picture(p.get("card")!, p.get("k") || ""); } catch (e) { console.error("card", (e as Error).message); return json({ error: "Помилка" }, 500); } }
   if (req.method === "GET") { try { return json({ ok: true, username: await connect() }); } catch (e) { console.error((e as Error).message); return json({ ok: false, reason: "telegram" }); } }
-  if (req.method === "POST" && p.has("run")) { // відповідаємо одразу, розсилка йде далі
-    const job = run().catch((e) => console.error("run", (e as Error).message || e)), rt = (globalThis as Any).EdgeRuntime;
+  if (req.method === "POST" && (p.has("run") || p.has("send"))) { // відповідаємо одразу, розсилка йде далі
+    const job = (p.has("send") ? send() : run()).catch((e) => console.error("run", (e as Error).message || e)), rt = (globalThis as Any).EdgeRuntime;
     if (rt?.waitUntil) rt.waitUntil(job); else await job;
     return json({ ok: true });
   }
