@@ -64,11 +64,17 @@ async function toggle(u: Any, msg: Any, v: Any, open: boolean) {
 async function sendCard(u: Any, v: Any, all: Any[], head = "", more: Any[][] = [], n = 0): Promise<Any> {
   const x = t(u), id = u.tg_id, note = pairNote(v, u), rows = [...cardRows(v, x, false), ...(head ? [[btn(x.alerts, "subs")]] : more)], h = head && head + "\n\n";
   try {
-    const { art, bg } = look(v, all), k = await sign(v, art, bg);
-    const have = must(await sb.rpc("bot_card", { p_key: k })) as string | null;
     const send = (photo: string) => tg("sendPhoto", { chat_id: id, photo, caption: h + card(v, x, n) + note, parse_mode: "HTML", reply_markup: { inline_keyboard: rows } });
-    const fresh = async () => { const m = await send(`${Deno.env.get("SUPABASE_URL")}/functions/v1/tg-bot?card=${v.id}&k=${k}`), f = m.photo?.at(-1)?.file_id; if (f) must(await sb.rpc("bot_card", { p_key: k, p_file: f })); return m; };
-    return have ? await send(have).catch(fresh) : await fresh();
+    // Уже надіслану картинку Telegram пам’ятає за file_id, тож удруге не вантажимо
+    const via = async (k: string, url: string) => {
+      const have = must(await sb.rpc("bot_card", { p_key: k })) as string | null;
+      const fresh = async () => { const m = await send(url), f = m.photo?.at(-1)?.file_id; if (f) must(await sb.rpc("bot_card", { p_key: k, p_file: f })); return m; };
+      return have ? await send(have).catch(fresh) : await fresh();
+    };
+    if (v.image_url) try { return await via(await sha(["img", TOKEN, v.image_url].join("|")), v.image_url); }
+    catch (e) { const m = (e as Error).message || ""; if (!/: 400 /.test(m)) throw e; console.error("image", m); } // посилання не відкрилося — малюємо самі
+    const { art, bg } = look(v, all), k = await sign(v, art, bg);
+    return await via(k, `${Deno.env.get("SUPABASE_URL")}/functions/v1/tg-bot?card=${v.id}&k=${k}`);
   } catch (e) { console.error("card", (e as Error).message || e); return say(id, h + card(v, x, n) + note, rows); } // без картинки, але з вакансією
 }
 // Малюємо лише за адресою, яку склав сам бот: k залежить від токена
