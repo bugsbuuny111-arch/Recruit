@@ -109,6 +109,8 @@ details.more{margin-top:14px}details.more summary{min-height:44px;display:flex;a
 .pick{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 .acts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}.acts .btn{padding:0 5px;font-size:15px;gap:6px;letter-spacing:-.3px}.acts .btn:only-child,.acts .btn.full{grid-column:1/-1}
 #toast{position:fixed;left:50%;bottom:calc(var(--nav) + 84px);transform:translateX(-50%);z-index:30;background:#1b2542;color:#fff;border-radius:18px;padding:11px 17px;font-size:14.5px;width:max-content;max-width:90vw;opacity:0;pointer-events:none;transition:opacity .2s}#toast.on{opacity:1}
+/* Лічильник нового */
+.num{position:absolute;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:#e5263f;color:#fff;font-size:13px;font-weight:700;line-height:22px;text-align:center;box-shadow:0 0 0 2px #fff;font-variant-numeric:tabular-nums}.chan .card{position:relative}.chan .num{top:6px;left:calc(50% + 8px)}.tab{position:relative}.tab .num{top:2px;font-size:12px;left:calc(50% + 6px)}.news{width:100%;text-align:left;cursor:pointer;font:inherit}.news b{display:block}
 /* Канали й пости по групах */
 .chan{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.chan.p .card{padding:10px 8px}.chan .card{display:flex;flex-direction:column;align-items:center;text-align:center;gap:7px;padding:12px 6px;cursor:pointer}.chan span.g{width:100%}
 .chan b,.chan small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.chan b{font-size:14.5px}.chan small{font-size:12.5px;color:var(--mute)}.chan.p b{font-size:22px;line-height:1.2}
@@ -187,7 +189,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, demand:[], botWait:false, fb:null, ch:{} };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, demand:[], subs:[], botWait:false, fb:null, ch:{} };
 
 // Чистий вигляд при кожному вході, виході чи переході з прикладів: чужий пошук і фільтри не переносяться
 const resetView = () => { S.q = {}; S.city = {}; S.sort = {}; S.fil = Object.fromEntries(TABLES.map(t => [t, ''])); S.tab = 'home'; S.sub = 'pay'; S.pub = 'posts'; S.more = false; S.lead = ''; S.src = ''; S.grp = 'stage'; S.fold = {}; };
@@ -291,7 +293,8 @@ function demoTerms(){
   }
 }
 function demoData(){
-  S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2' }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
+  S.seen = ''; S.subs = [{ id:'y1', city:'Лодзь', kind:'store', created_at:new Date(Date.now() - 36e5).toISOString() }];
+  S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2', created_at:new Date(Date.now() - 2 * 36e5).toISOString() }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
   S.team = [{ user_id:'me', display_name:'Я' }, { user_id:'u2', display_name:'Партнерка' }];
   S.bot = { ok:true, c:{ enabled:true } }; S.demand = [{ city:'Лодзь', people:5 }, { city:'Познань', people:3 }, { city:'', people:1 }];
   S.ch = { mail:{ kind:'mail', contact:'praca@example.com', note:'Перевіряти вранці та ввечері.', updated_at:new Date().toISOString() } };
@@ -565,7 +568,8 @@ function viewHome(){
   const paid = D.commissions.filter(m => m.status === 'paid' && (m.paid_at || '').startsWith(mon)).reduce((a, m) => a + +m.amount, 0);
   const fresh = D.candidates.filter(c => c.status === 'new'), pl = D.publications.filter(p => p.status === 'planned' && !(p.planned_at && ymd(new Date(p.planned_at)) <= ymd(new Date()))).sort(byPlan).slice(0, 4);
   const st = (i, c, n, l, tab, f) => `<button class="card" data-act="go" data-id="${tab}" data-f="${f}">${tile(i, c)}<b>${n}</b><span class="row"><span>${l}</span>${GO}</span></button>`;
-  return `<div class="stats">${st('case', '', D.vacancies.filter(v => v.status === 'active').length, 'Активні вакансії', 'vacancies', 'active')}${st('add', 'gr', fresh.length, 'Нові кандидати', 'candidates', 'new')}${st('zl', 'pu', money(exp), 'Очікувані комісії', 'commissions', 'expected')}${st('cash', 'sk', money(paid), 'Виплачено цього місяця', 'commissions', 'paid')}</div>
+  const news = botNews();
+  return `${news.length ? `<button class="banner info news" data-act="botSheet">${F.send}<span><b>${newsText(news)}</b>Telegram-бот. Натисни, щоб подивитися</span>${GO}</button>` : ''}${pushTip() ? `<div class="banner"><span>Сповіщення на цьому телефоні вимкнено</span><button class="linkb" data-act="pushOn" data-id="home">Увімкнути</button><button class="linkb" data-act="pushTip" aria-label="Більше не показувати">✕</button></div>` : ''}<div class="stats">${st('case', '', D.vacancies.filter(v => v.status === 'active').length, 'Активні вакансії', 'vacancies', 'active')}${st('add', 'gr', fresh.length, 'Нові кандидати', 'candidates', 'new')}${st('zl', 'pu', money(exp), 'Очікувані комісії', 'commissions', 'expected')}${st('cash', 'sk', money(paid), 'Виплачено цього місяця', 'commissions', 'paid')}</div>
   ${viewChan()}
   ${!D.vacancies.length && !D.candidates.length ? `<div class="card" style="margin-top:16px"><h3>З чого почати</h3><p class="mute" style="margin-top:6px">${D.agencies.length ? 'Агенції вже є. Додай першу вакансію й вибери в ній агенцію.' : 'Додай агенцію, потім першу вакансію.'} Текст поста застосунок складе з неї сам.</p>${D.agencies.length ? '' : `<button class="btn w" data-act="add" data-t="agencies">${F.org}Додати агенцію</button>`}<button class="btn ${D.agencies.length ? '' : 'ghost a '}w" data-act="add" data-t="vacancies">${F.case}Додати вакансію</button></div>` : ''}
   ${D.vacancies.length || D.candidates.length ? viewToday() : ''}
@@ -603,7 +607,7 @@ function render(){
     ${S.demo ? `<div class="banner"><span>Це приклади, нічого не зберігається.</span><button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}
     <div class="top" ${home ? 'style="align-items:center"' : ''}><div><h1>${t[1]}</h1><p>${home ? d[0].toUpperCase() + d.slice(1) : t[3]}</p></div>${home ? fbChip() : `<button class="btn" data-act="add" data-t="${ag ? 'agencies' : talks ? 'conversations' : S.tab}">${PLUS}Додати</button>`}</div>
     <main>${home ? viewHome() : com ? viewCom() : S.tab === 'publications' ? viewPub() : viewList(S.tab)}</main></div>
-    <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}<span>${x[1]}</span></button>`).join('')}</nav>`; }
+    <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}${x[0] === 'home' ? cnt(botNews().length) : ''}<span>${x[1]}</span></button>`).join('')}</nav>`; }
   $('#app').innerHTML = h;
 }
 
@@ -642,8 +646,8 @@ const CHAN = {
   viber:{ n:'Viber', s:'Viber', i:'phone', c:'vib', f:() => [['name','Ім’я або назва групи','text',1],['contact','Номер телефону','tel'],['url','Посилання на групу чи канал','text'],['members','Скільки учасників','int'],['note','Нотатка','area']] } };
 const botState = () => S.botWait ? ['Перевіряю…', ''] : !S.bot?.ok ? ['Немає зв’язку', 'bad'] : S.bot.c?.enabled ? ['Працює', 'ok'] : ['Вимкнено', 'warn'];
 function viewChan(){
-  const box = (act, id, i, c, n, s, col = '') => `<button class="card" data-act="${act}" data-id="${id}">${tile(i, c)}<span class="g"><b>${n}</b><small ${col ? `style="color:var(--${col})"` : ''}>${esc(s)}</small></span></button>`, v = S.ch.viber, [st, col] = botState();
-  return `<div class="sec"><h3>Канали</h3></div><div class="chan">${box('botSheet', '', 'send', 'tgc', 'Telegram-бот', st, col)}${box('chan', 'mail', 'mail', 'rd', 'Пошта', S.ch.mail?.contact || 'Додати')}${box('chan', 'viber', 'phone', 'vib', 'Viber', v ? v.members == null ? v.name : plural(v.members, 'учасник', 'учасники', 'учасників') : 'Додати')}</div>`;
+  const box = (act, id, i, c, n, s, col = '', k = 0) => `<button class="card" data-act="${act}" data-id="${id}">${tile(i, c)}${cnt(k)}<span class="g"><b>${n}</b><small ${col ? `style="color:var(--${col})"` : ''}>${esc(s)}</small></span></button>`, v = S.ch.viber, [st, col] = botState();
+  return `<div class="sec"><h3>Канали</h3></div><div class="chan">${box('botSheet', '', 'send', 'tgc', 'Telegram-бот', st, col, botNews().length)}${box('chan', 'mail', 'mail', 'rd', 'Пошта', S.ch.mail?.contact || 'Додати')}${box('chan', 'viber', 'phone', 'vib', 'Viber', v ? v.members == null ? v.name : plural(v.members, 'учасник', 'учасники', 'учасників') : 'Додати')}</div>`;
 }
 function chanSheet(k){
   const x = S.ch[k], C = CHAN[k], p = digits(x.contact), u = safeUrl(x.url), B = (href, l, blank) => `<a class="btn full" href="${esc(href)}" ${blank ? 'target="_blank" rel="noopener noreferrer"' : ''}>${l}</a>`;
@@ -653,9 +657,15 @@ function chanSheet(k){
   <div class="acts">${go}${x.contact ? `<button class="btn ghost a full" data-act="chanCopy" data-id="${k}">Скопіювати ${k === 'mail' ? 'адресу' : 'номер'}</button>` : ''}<button class="btn ghost full" data-act="chanEdit" data-id="${k}">Редагувати</button></div>`, { icon:tile(C.i, C.c, 1), sub:'Канал зв’язку' });
 }
 const chanEdit = k => sheet(CHAN[k].n, `<form data-form="chan" data-k="${k}">${CHAN[k].f().map(f => field(f, S.ch[k] || {})).join('')}<p class="mute small" style="margin-top:10px">Картка спільна для команди. Пароль сюди не записуйте: застосунку він не потрібен.</p><button class="btn w" style="margin-top:14px">Зберегти</button></form>`);
+function newsCard(){
+  const l = botNews(), K = { store:'склад', lift:'навантажувач', prod:'виробництво', food:'харчове виробництво', other:'інша робота' }; if (!l.length) return '';
+  return `<div class="card" style="margin-bottom:12px"><b>Нове</b>${l.slice(0, 15).map(({ a, s, at:t }) => { const c = a && by('candidates', a.candidate_id), v = a && by('vacancies', a.vacancy_id);
+    return a ? `<button class="pr" ${c ? at('open', 'candidates', c.id) : 'disabled'}>${tile('add', 'gr')}<span class="g"><b>${esc(c?.full_name || 'Кандидата видалено')}</b><small>${esc(['Відгук', v?.title, fDT(t)].filter(Boolean).join(' • '))}</small></span>${c ? GO : ''}</button>`
+      : `<div class="pr">${tile('clock', 'or')}<span class="g"><b>${esc(s.city || 'Будь-яке місто')}</b><small>${esc(['Чекає на роботу', K[s.kind], fDT(t)].filter(Boolean).join(' • '))}</small></span></div>`; }).join('')}${l.length > 15 ? `<p class="small mute">І ще ${l.length - 15}</p>` : ''}</div>`;
+}
 function botSheet(){
   const b = S.bot, link = b?.username ? 'https://t.me/' + b.username : '', wk = S.apps.filter(a => new Date(a.created_at) > Date.now() - 7 * 864e5).length;
-  sheet('Telegram-бот', `<div class="card det">${dr('ok', botState()[1] === 'ok' ? 'gr' : 'or', 'Стан', botState()[0])}${dr('send', 'tgc', 'Адреса', b?.username && '@' + b.username)}${dr('case', '', 'Вакансій показує', String(S.d.vacancies.filter(v => v.status === 'active' && v.in_bot).length))}${dr('users', 'gr', 'Відгуків за 7 днів', String(wk))}${dr('doc', 'pu', 'Відгуків усього', String(S.apps.length))}</div>
+  sheet('Telegram-бот', `${newsCard()}<div class="card det">${dr('ok', botState()[1] === 'ok' ? 'gr' : 'or', 'Стан', botState()[0])}${dr('send', 'tgc', 'Адреса', b?.username && '@' + b.username)}${dr('case', '', 'Вакансій показує', String(S.d.vacancies.filter(v => v.status === 'active' && v.in_bot).length))}${dr('users', 'gr', 'Відгуків за 7 днів', String(wk))}${dr('doc', 'pu', 'Відгуків усього', String(S.apps.length))}</div>
   <div class="card" style="margin-top:12px"><b>Де чекають на роботу</b><p class="small mute" style="margin-top:4px">Ці люди попросили бота написати, коли з’явиться вакансія. Він напише їм сам приблизно за 10 хвилин після того, як ти її додаси (удень, з 9 до 20).</p>${S.demand.length ? S.demand.slice(0, 12).map(x => `<div class="row sp" style="padding:8px 0"><span style="overflow-wrap:anywhere">${esc(x.city || 'Будь-яке місто')}</span><b style="flex:none">${plural(x.people, 'людина', 'людини', 'людей')}</b></div>`).join('') : '<p class="small" style="margin-top:8px">Поки ніхто не підписався.</p>'}</div>
   <div class="acts">${link ? `<a class="btn full" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Відкрити бота</a><button class="btn ghost a full" data-act="botCopy" data-id="${esc(link)}">Скопіювати посилання</button>` : ''}<button class="btn ghost full" data-act="settings">Налаштування бота</button></div>`, { icon:tile('send', 'tgc', 1), sub:'Дані оновлюються самі' });
 }
@@ -761,7 +771,7 @@ function settings(){
   ${S.demo ? '' : `${h('Акаунт')}<div class="card"><p class="mute">${esc(S.user?.email)}</p><button class="btn ghost w" data-act="out">Вийти</button></div>`}`);
 }
 // ───── Сповіщення ─────
-const PUSH = [['ready','Людина чекає на вас'],['comments','Нові коментарі під постами'],['calls','Дзвінки на сьогодні, о 9:00'],['apply','Відгуки з Telegram']];
+const PUSH = [['ready','Людина чекає на вас'],['comments','Нові коментарі під постами'],['calls','Дзвінки на сьогодні, о 9:00'],['apply','Відгуки й підписки в Telegram-боті']];
 const canPush = () => 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushSub = async () => canPush() ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null;
 const loadPush = async () => { const s = S.demo ? null : await pushSub(); S.push = s ? (await q(S.sb.from('push_subscriptions').select('id,wants').eq('endpoint', s.endpoint)))[0] || null : null; };
@@ -771,7 +781,34 @@ function pushCard(){
   return `<div class="card">${PUSH.map(([k, l]) => `<label class="c"><span class="g">${l}</span><input type="checkbox" role="switch" class="sw" data-push="${k}" ${S.push.wants.includes(k) ? 'checked' : ''}></label>`).join('')}<div class="acts"><button class="btn ghost a" data-act="pushTest">Перевірити</button><button class="btn ghost" data-act="pushOff">Вимкнути</button></div></div>`;
 }
 // Бот працює на сервері, тут лише стан і те, що бачить кандидат у згоді RODO
-const loadBot = async () => { S.bot = null; if (S.demo) return; const [c, d, r] = await Promise.all([q(S.sb.from('bot_config').select('owner_id,admin_name,admin_contact,enabled').maybeSingle()), q(S.sb.rpc('bot_demand')).catch(() => []), fetch(CFG.url + '/functions/v1/tg-bot').then(x => x.json()).catch(() => ({ reason:'telegram' }))]); S.bot = { c, ...r }; S.demand = d || []; };
+// Нове в боті: відгуки й підписки, яких на цьому телефоні ще не відкривали
+const loadNews = async () => { const [s, d] = await Promise.all([q(S.sb.rpc('bot_news')), q(S.sb.rpc('bot_demand'))]); S.subs = s || []; S.demand = d || []; };
+const seenKey = () => 'bot-seen-' + (S.demo ? 'demo' : me());
+const seenAt = () => { try { const v = S.demo ? S.seen : localStorage.getItem(seenKey()); return v ? Date.parse(v) : Date.now() - 7 * 864e5; } catch(e){ return Date.now() - 7 * 864e5; } };
+const botNews = () => [...S.apps.map(a => ({ a, at:a.created_at })), ...S.subs.map(s => ({ s, at:s.created_at }))].filter(x => x.at && Date.parse(x.at) > seenAt()).sort((x, y) => x.at < y.at ? 1 : -1);
+const newsText = l => { const a = l.filter(x => x.a).length, s = l.length - a; return [a && plural(a, 'новий відгук', 'нові відгуки', 'нових відгуків'), s && plural(s, 'нова підписка', 'нові підписки', 'нових підписок')].filter(Boolean).join(', '); };
+const cnt = n => n ? `<span class="num" aria-label="Нових: ${n}">${n > 99 ? '99+' : n}</span>` : '';
+// Число на іконці застосунку; сервіс-воркер додає до нього, коли застосунок закрито
+function appBadge(){
+  if (S.demo || !S.user) return; const n = botNews().length;
+  try { (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch?.(() => {}); } catch(e){}
+  if ('caches' in window) caches.open('recruit-badge').then(c => c.put('n', new Response(String(n)))).catch(() => {});
+}
+function seeNews(){ const l = botNews(); if (!l.length) return; const at = l.map(x => x.at).sort((a, b) => Date.parse(b) - Date.parse(a))[0]; if (S.demo) S.seen = at; else try { localStorage.setItem(seenKey(), at); } catch(e){} appBadge(); }
+// Поки застосунок відкрито, раз на хвилину дивимося, чи є нове
+let polling = false;
+async function poll(){
+  if (polling || document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || S.busy) return; polling = true;
+  try {
+    const was = new Set([...S.apps, ...S.subs].map(x => x.id)), last = (await q(S.sb.from('applications').select('id').order('created_at', { ascending:false }).limit(1)))[0];
+    await loadNews(); if (last && !was.has(last.id)) await loadAll();
+    const l = botNews().filter(x => !was.has((x.a || x.s).id)); appBadge();
+    if (l.length){ toast('🔔 У боті ' + newsText(l), 4500); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); }
+  } catch(e){ console.error(e); } polling = false;
+}
+setInterval(poll, 60000);
+const pushTip = () => { try { return !S.demo && S.user && canPush() && S.pushSeen && !S.push && !localStorage.getItem('push-tip'); } catch(e){ return false; } };
+const loadBot = async () => { S.bot = null; if (S.demo) return; const [c, , r] = await Promise.all([q(S.sb.from('bot_config').select('owner_id,admin_name,admin_contact,enabled').maybeSingle()), loadNews().catch(e => console.error(e)), fetch(CFG.url + '/functions/v1/tg-bot').then(x => x.json()).catch(() => ({ reason:'telegram' }))]); S.bot = { c, ...r }; };
 function botCard(){
   const b = S.bot, c = b?.c || {}, link = b?.username ? 'https://t.me/' + b.username : '';
   if (!b) return '<div class="card"><p class="small mute">Не вдалося перевірити бота. Відкрий налаштування ще раз.</p></div>';
@@ -904,11 +941,11 @@ const savedGoal = () => { try { return Number(localStorage.getItem('goal')) || 0
 S.goal = savedGoal();
 const ACT = {
   auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
-  chan:b => S.ch[b.dataset.id] ? chanSheet(b.dataset.id) : chanEdit(b.dataset.id), chanEdit:b => chanEdit(b.dataset.id), chanCopy:b => copy(S.ch[b.dataset.id].contact), botSheet:() => botSheet(),
+  chan:b => S.ch[b.dataset.id] ? chanSheet(b.dataset.id) : chanEdit(b.dataset.id), chanEdit:b => chanEdit(b.dataset.id), chanCopy:b => copy(S.ch[b.dataset.id].contact), botSheet:() => { botSheet(); seeNews(); if (S.tab === 'home') render(); }, pushTip:() => { try { localStorage.setItem('push-tip', '1'); } catch(e){} render(); },
   grpGo:b => { S.tab = 'publications'; S.pub = 'groups'; S.fil.publications = b.dataset.id; S.q.publications = S.city.publications = ''; render(); scrollTo(0, 0); }, grpAll:b => { S.fold['g:' + b.dataset.id] = true; render(); },
   fb:() => fbSheet(), fbEdit:() => fbEdit(),
   demo:() => { resetView(); S.demo = true; demoData(); render(); },
-  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.fb = null; S.ch = {}; S.bot = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; S.subs = []; S.demand = []; S.fb = null; S.ch = {}; S.bot = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
   go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.pub = 'posts'; S.src = ''; S.lead = ''; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
@@ -951,7 +988,7 @@ const ACT = {
   keyCopy:() => copy(newKey), keyShow:b => { const e = $('#kv'), on = e.textContent === MASK; e.textContent = on ? newKey : MASK; b.textContent = on ? 'Сховати' : 'Показати'; },
   copyEl:b => copy($(b.dataset.id).textContent),
   settings:async () => { await Promise.all([loadKeys(), loadPush().catch(e => { console.error(e); S.push = null; }), loadBot().catch(e => console.error(e))]); settings(); },
-  pushOn:async () => {
+  pushOn:async b => {
     if (await Notification.requestPermission() !== 'granted') return toast('Сповіщення заборонено. Дозволь їх у налаштуваннях телефона для Rekrutacja.', 5000);
     const reg = await navigator.serviceWorker.ready, r = await fetch(CFG.url + '/functions/v1/notify'); if (!r.ok) throw new Error('Не вдалося ввімкнути сповіщення. Спробуй пізніше.');
     const key = Uint8Array.from(atob((await r.json()).key.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
@@ -959,7 +996,7 @@ const ACT = {
     await (await reg.pushManager.getSubscription())?.unsubscribe();
     const s = await reg.pushManager.subscribe({ userVisibleOnly:true, applicationServerKey:key }), k = s.toJSON().keys;
     try { S.push = await q(S.sb.from('push_subscriptions').insert({ endpoint:s.endpoint, p256dh:k.p256dh, auth:k.auth }).select('id,wants').single()); } catch(e){ await s.unsubscribe(); throw e; }
-    settings(); await q(S.sb.rpc('push_test')); toast('Увімкнено. Зараз прийде пробне сповіщення.');
+    if (b?.dataset.id === 'home') render(); else settings(); await q(S.sb.rpc('push_test')); toast('Увімкнено. Зараз прийде пробне сповіщення.');
   },
   botCopy:b => copy(b.dataset.id),
   pushTest:async () => { await q(S.sb.rpc('push_test')); toast('Надіслано. Прийде за кілька секунд.'); },
@@ -1061,14 +1098,14 @@ document.addEventListener('change', async e => { const k = e.target.dataset?.pus
 document.addEventListener('change', e => { if (e.target.id === 'sort'){ const t = e.target.dataset.t; S.sort[t] = e.target.value; e.target.parentNode.classList.toggle('on', !!e.target.value); $('#list').innerHTML = items(t); } });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') close(); });
 // Muse може щось додати, поки застосунок згорнуто
-document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || $('#ovl').innerHTML) return; try { await loadAll(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
+document.addEventListener('visibilitychange', async () => { if (document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || $('#ovl').innerHTML) return; try { await Promise.all([loadAll(), loadNews()]); appBadge(); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); } catch(e){ console.error(e); } });
 
 async function enter(){
   resetView(); S.loading = true; S.err = ''; render();
-  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.fb = null; S.ch = {}; S.bot = null; } } catch(e){ console.error(e); S.err = errMsg(e); }
+  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.apps = []; S.subs = []; S.demand = []; S.fb = null; S.ch = {}; S.bot = null; } } catch(e){ console.error(e); S.err = errMsg(e); }
   S.loading = false; render();
   // Стан бота йде з Telegram, тож головна його не чекає
-  if (S.user && !S.demo && !S.err){ S.botWait = true; await loadBot().catch(e => console.error(e)); S.botWait = false; if (S.tab === 'home' && !$('#ovl').innerHTML) render(); }
+  if (S.user && !S.demo && !S.err){ S.botWait = true; await Promise.all([loadBot().catch(e => console.error(e)), loadPush().then(() => S.pushSeen = true).catch(e => console.error(e))]); S.botWait = false; appBadge(); if (S.tab === 'home' && !$('#ovl').innerHTML) render(); }
 }
 async function boot(){
   if (!window.supabase){ S.loading = false; S.err = 'Не вдалося завантажити бібліотеку. Перевір інтернет.'; render(); return; }
@@ -1084,7 +1121,7 @@ async function boot(){
   await enter();
 }
 boot();
-if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if ('serviceWorker' in navigator && location.protocol === 'https:') { navigator.serviceWorker.register('sw.js').catch(() => {}); navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'push') poll(); }); }
 }
 </script>
 </body>
