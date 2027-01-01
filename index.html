@@ -489,7 +489,7 @@ function items(t){
 }
 function cityCards(t){
   const cs = cities(t), card = (k, name, c) => `<button class="card city ${(S.city[t] || '') === k ? 'on' : ''}" aria-pressed="${(S.city[t] || '') === k}" data-act="city" data-t="${t}" data-id="${esc(k)}">${tile(k ? 'pin' : 'home', k ? '' : 'pu')}<span class="g"><b>${esc(name)}</b><small>${c}</small></span></button>`;
-  return cs.length > 1 || S.city[t] ? `<div class="cities">${card('', 'Усі міста', byStatus(t).length)}${cs.map(c => card(c.k, c.name, c.n)).join('')}</div>` : '';
+  return cs.length > 1 || S.city[t] ? `<div class="cities">${card('', 'Усі міста', byStatus(t).length)}${cs.map(c => card(c.k, c.name, c.around ? `${c.n} з околицями` : c.n)).join('')}</div>` : '';
 }
 function viewList(t){
   const n = k => rows(t).filter(x => !k || x.status === k).length;

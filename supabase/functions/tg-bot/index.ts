@@ -110,7 +110,7 @@ async function askCity(u: Any) {
   if (!l.length) { await save(u, { step: "" }); return ask(u, x.none, [[btn(x.sub, "subadd")], [btn(x.back, "home")]]); }
   const cs = cities(l).slice(0, 30);
   await save(u, { step: "city", data: { list: cs.map((c) => c.name) } });
-  return ask(u, x.city, [...pairUp(cs.map((c, i) => btn(`${c.name} (${c.n})`, "c:" + i))), [btn(x.cities, "c:all")], [btn(x.back, "home")]]);
+  return ask(u, x.city, [...cs.flatMap((c, i) => c.around ? [[btn(`${c.name} ${x.around} (${c.n})`, "c:" + i)]] : []), ...pairUp(cs.flatMap((c, i) => c.around ? [] : [btn(`${c.name} (${c.n})`, "c:" + i)])), [btn(`${x.cities} (${l.length})`, "c:all")], [btn(x.back, "home")]]);
 }
 // Один тип роботи в місті — питати нічого: back веде тоді одразу до міст
 async function askKind(u: Any, back = false) {

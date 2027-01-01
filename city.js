@@ -43,7 +43,8 @@ globalThis.CITY = (() => {
   const list = all => {
     const m = new Map(); for (const c of all) if (String(c ?? '').trim()){ const k = one(c); if (!m.has(k)) m.set(k, { k, name:String(c).trim().replace(/\s+/g, ' ') }); }
     for (const b of BIG) if (!m.has(key(b)) && all.some(c => near(c, b) != null)) m.set(key(b), { k:key(b), name:b });
-    return [...m.values()].map(c => ({ ...c, big:BIG.has(GEO.get(c.k)?.name), n:all.filter(x => near(x, c.name) != null).length })).sort((a, b) => b.big - a.big || b.n - a.n || a.name.localeCompare(b.name, 'uk'));
+    // n — скільки в самому місті; у великого, якщо поруч є ще, — разом з околицями (around), щоб одну вакансію не рахувати всюди
+    return [...m.values()].map(c => { const d = all.map(x => near(x, c.name)).filter(x => x != null), own = d.filter(x => !x).length, big = BIG.has(GEO.get(c.k)?.name), around = big && d.length > own; return { ...c, big, around, n:around ? d.length : own }; }).sort((a, b) => b.big - a.big || b.n - a.n || a.name.localeCompare(b.name, 'uk'));
   };
   return { KM, key, one, parts, near, known, sure, name, list };
 })();
