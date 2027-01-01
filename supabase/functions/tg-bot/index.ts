@@ -3,6 +3,7 @@
 // Стать і вік навмисно не питаємо: відбір за ними в Польщі — дискримінація. Лише підтвердження «мені є 18».
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { draw, look } from "./card.ts";
+import { inCity, key, nearCity } from "./city.ts";
 import { LANGS, langOf, TX } from "./text.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -26,8 +27,7 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&a
 const btn = (text: string, data: string) => ({ text, callback_data: data });
 const say = (id: number, text: string, rows?: Any[][], extra: Any = {}) => tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(rows ? { reply_markup: { inline_keyboard: rows } } : {}), ...extra });
 const t = (u: Any) => TX[langOf(u)];
-const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).mine, "mine")], [btn(t(u).lang, "lang")]];
-const key = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).mine, "mine")], [btn(t(u).lang, "lang")]];
 const rate = (v: Any, h: string) => v.rate_min == null && v.rate_max == null ? "" : `${[v.rate_min, v.rate_max].filter((x) => x != null).map((x) => String(+x).replace(".", ",")).join("–")} zł/${h} ${v.rate_type}`;
 const cut = (s: string, n: number) => s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
 const DEAL: Record<string, string> = { zlecenie: "umowa zlecenie", o_prace: "umowa o pracę", tymczasowa: "praca tymczasowa", b2b: "B2B" };
@@ -52,15 +52,15 @@ async function toggle(u: Any, msg: Any, v: Any, open: boolean) {
   try { await tg(photo ? "editMessageCaption" : "editMessageText", photo ? { ...o, caption: text } : { ...o, text, link_preview_options: { is_disabled: true } }); }
   catch (e) { if (!/not modified/.test((e as Error).message)) await apart(); } // старе повідомлення вже не змінити
 }
-async function sendCard(u: Any, v: Any, all: Any[]) {
-  const x = t(u), id = u.tg_id, note = pairNote(v, u), rows = cardRows(v, x, false);
+async function sendCard(u: Any, v: Any, all: Any[], head = "") {
+  const x = t(u), id = u.tg_id, note = pairNote(v, u), rows = head ? [...cardRows(v, x, false), [btn(x.alerts, "subs")]] : cardRows(v, x, false), h = head && head + "\n\n";
   try {
     const { art, bg } = look(v, all), k = await sign(v, art, bg);
     const have = must(await sb.rpc("bot_card", { p_key: k })) as string | null;
-    const send = (photo: string) => tg("sendPhoto", { chat_id: id, photo, caption: card(v, x, 300) + note, parse_mode: "HTML", reply_markup: { inline_keyboard: rows } });
+    const send = (photo: string) => tg("sendPhoto", { chat_id: id, photo, caption: h + card(v, x, 300) + note, parse_mode: "HTML", reply_markup: { inline_keyboard: rows } });
     const fresh = async () => { const m = await send(`${Deno.env.get("SUPABASE_URL")}/functions/v1/tg-bot?card=${v.id}&k=${k}`), f = m.photo?.at(-1)?.file_id; if (f) must(await sb.rpc("bot_card", { p_key: k, p_file: f })); };
     if (have) await send(have).catch(fresh); else await fresh();
-  } catch (e) { console.error("card", (e as Error).message || e); await say(id, card(v, x) + note, rows); } // без картинки, але з вакансією
+  } catch (e) { console.error("card", (e as Error).message || e); await say(id, h + card(v, x) + note, rows); } // без картинки, але з вакансією
 }
 // Малюємо лише за адресою, яку склав сам бот: k залежить від токена
 async function picture(id: string, k: string) {
@@ -87,29 +87,85 @@ const pairUp = (b: Any[]) => { const rows: Any[][] = []; for (let i = 0; i < b.l
 const askLang = (u: Any) => ask(u, "Оберіть мову • Wybierz język\nВыберите язык • Choose a language", pairUp(LANGS.map(([k, n]) => btn(n, "l:" + k))));
 async function askCity(u: Any) {
   const x = t(u), l = await vacancies();
-  if (!l.length) { await save(u, { step: "" }); return ask(u, x.none, [[btn(x.back, "home")]]); }
+  if (u.data.sub) { // підписатися можна й на місто, де вакансій зараз немає
+    const cs = cities(l).slice(0, 30);
+    await save(u, { step: "city", data: { sub: true, list: cs.map((c) => c.name) } });
+    return ask(u, x.askcity, [...pairUp(cs.map((c, i) => btn(c.name, "c:" + i))), [btn(x.anycity, "c:all")], [btn(x.back, "subs")]]);
+  }
+  if (!l.length) { await save(u, { step: "" }); return ask(u, x.none, [[btn(x.sub, "subadd")], [btn(x.back, "home")]]); }
   const cs = cities(l).slice(0, 30);
-  await save(u, { step: "city", data: { list: cs.map((c) => c.k) } });
+  await save(u, { step: "city", data: { list: cs.map((c) => c.name) } });
   return ask(u, x.city, [...pairUp(cs.map((c, i) => btn(`${c.name} (${c.n})`, "c:" + i))), [btn(x.cities, "c:all")], [btn(x.back, "home")]]);
 }
 // Один тип роботи в місті — питати нічого: back веде тоді одразу до міст
 async function askKind(u: Any, back = false) {
   const x = t(u), n = new Map<string, number>();
-  for (const v of await vacancies()) if (!u.data.city || key(v.city) === u.data.city) n.set(kindOf(v), (n.get(kindOf(v)) || 0) + 1);
+  if (u.data.sub) return ask(u, x.kind, [...pairUp(Object.entries(x.kinds).map(([k, s]) => btn(s, "k:" + k))), [btn(x.any, "k:all")], [btn(x.back, "subadd")]]);
+  for (const v of await vacancies()) if (inCity(v, u.data.city)) n.set(kindOf(v), (n.get(kindOf(v)) || 0) + 1);
   if (n.size < 2) { if (back) return askCity(u); await save(u, { data: { ...u.data, kind: "" } }); return askWho(u); }
   return ask(u, x.kind, [...pairUp(Object.entries(x.kinds).filter(([k]) => n.has(k)).map(([k, s]) => btn(`${s} (${n.get(k)})`, "k:" + k))), [btn(x.any, "k:all")], [btn(x.back, "find")]]);
 }
 const askWho = (u: Any) => ask(u, t(u).who, [[btn(t(u).solo, "w:solo"), btn(t(u).pair, "w:pair")], [btn(t(u).back, "b:kind")]]);
 const askHouse = (u: Any) => ask(u, t(u).house, [[btn(t(u).yes, "h:yes"), btn(t(u).no, "h:no")], [btn(t(u).back, "b:who")]]);
 const askWhen = (u: Any) => ask(u, t(u).when, [[btn(t(u).now, "s:now")], [btn(t(u).w2, "s:2w")], [btn(t(u).later, "s:later")], [btn(t(u).back, "b:house")]]);
+// Підписки: «Łódź • 📦 Склад • 🏠 Житло»
+const fits = (v: Any, f: Any) => (!f.kind || kindOf(v) === f.kind) && (!f.housing || v.housing) && (!f.pair || v.couples !== "no");
+const label = (s: Any, x: Any) => [s.city || x.anycity.slice(3), s.kind && x.kinds[s.kind], s.housing && "🏠 " + x.housing, s.pair && "👫 " + x.forpair].filter(Boolean).map(esc).join(" • ");
+const ofData = (d: Any) => ({ city: d.city ? d.name || d.city : "", kind: d.kind || "", housing: d.housing === "yes", pair: d.who === "pair" });
+async function subscribe(u: Any) {
+  const x = t(u), f = ofData(u.data), r = must(await sb.rpc("bot_sub_add", { p_tg: u.tg_id, p_city: f.city, p_key: key(f.city), p_kind: f.kind, p_housing: f.housing, p_pair: f.pair }));
+  const { sub: _s, ...data } = u.data; await save(u, { step: "", data });
+  return say(u.tg_id, r === "ok" ? x.subok(label(f, x)) : x.sublimit, [[btn(x.alerts, "subs")], [btn(x.find, "find")]]);
+}
+async function subs(u: Any, head = "") {
+  const x = t(u), l = must(await sb.rpc("bot_sub_list", { p_tg: u.tg_id })) as Any[], h = head && head + "\n\n";
+  return ask(u, h + (l.length ? `<b>${x.subs}</b>\n\n` + l.map((s, i) => `${i + 1}. ${label(s, x)}`).join("\n") : x.nosubs),
+    [...pairUp(l.map((s, i) => btn(`🗑 ${i + 1}. ${cut(s.city || x.anycity.slice(3), 20)}`, "x:" + s.id))), ...(l.length < 5 ? [[btn(x.add, "subadd")]] : []), ...(l.length > 1 ? [[btn(x.off, "suboff")]] : []), [btn(x.back, "home")]]);
+}
+// Короткий рядок вакансії для порівняння
+const line = (v: Any, i: number, x: Any) => `${i + 1}. <b>${esc(cut(v.title, 60))}</b>, ${esc(cut(v.city, 40))}\n${[rate(v, x.hour), v.schedule && cut(v.schedule, 60), v.housing ? "🏠 " + cut(v.housing_details || x.given, 60) : x.nohouse].filter(Boolean).map(esc).join(" • ")}`;
+const openRows = (l: Any[]) => l.map((v, i) => [btn(`${i + 1}. ${cut(v.title, 40)}`, "o:" + v.id)]);
+
+// Розсилка: нові вакансії підписникам і тихе нагадування раз на тиждень. Викликати може будь-хто, бо кожне повідомлення йде лише раз
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+async function run() {
+  const h = +new Date().toLocaleString("en-GB", { timeZone: "Europe/Warsaw", hour: "2-digit", hour12: false }); if (h < 9 || h > 19) return;
+  const t0 = Date.now(), due = (must(await sb.rpc("bot_due")) as Any[]).map((r) => r.vacancy_id), all = await vacancies(), fresh = all.filter((v) => due.includes(v.id));
+  for (let after = 0;;) {
+    const people = must(await sb.rpc("bot_audience", { p_after: after })) as Any[]; if (!people.length) break;
+    for (const p of people) {
+      if (Date.now() - t0 > 90000) return; // решту надішле наступний виклик
+      after = p.tg_id;
+      const u = { ...p, data: {} }, x = t(u), hit = (l: Any[]) => l.filter((v) => p.subs.some((f: Any) => nearCity(v, f.city) && fits(v, f)));
+      const want = hit(fresh).map((v) => v.id); let ids: string[] = [];
+      try {
+        if (want.length) ids = (must(await sb.rpc("bot_claim", { p_tg: p.tg_id, p_ids: want })) as Any[]).map((r) => r.vacancy_id);
+        const l = fresh.filter((v) => ids.includes(v.id));
+        if (l.length === 1) await sendCard(u, l[0], all, x.new1);
+        else if (l.length) await say(p.tg_id, `${x.newn}: ${l.length}\n\n${l.slice(0, 10).map((v, i) => line(v, i, x)).join("\n\n")}`, [...openRows(l.slice(0, 10)), [btn(x.alerts, "subs")]]);
+        else if (p.remind && must(await sb.rpc("bot_remind", { p_tg: p.tg_id }))) {
+          const now = hit(all).slice(0, 5);
+          await say(p.tg_id, `${x.remind(p.subs.map((s: Any) => label(s, x)).join("\n"))}\n\n${now.length ? x.have + "\n\n" + now.map((v, i) => line(v, i, x)).join("\n\n") : x.quiet(all.length)}`,
+            [...openRows(now), ...(now.length ? [] : [[btn(x.find, "find")]]), [btn(x.still, "still")], [btn(x.off, "suboff")]], { disable_notification: true });
+        } else continue;
+        await wait(60); // Telegram пускає близько 30 повідомлень за секунду
+      } catch (e) {
+        const m = (e as Error).message || String(e); console.error("alert", m);
+        if (/: (403|400 Bad Request: chat not found)/.test(m)) { must(await sb.rpc("bot_sub_del", { p_tg: p.tg_id })); continue; } // бота заблокували
+        if (ids.length) must(await sb.rpc("bot_unclaim", { p_tg: p.tg_id, p_ids: ids }));
+        if (/: 429 /.test(m)) return; // забагато повідомлень: продовжимо за 5 хвилин
+      }
+    }
+  }
+  if (due.length) must(await sb.rpc("bot_done", { p_ids: due }));
+}
 async function results(u: Any, from = 0) {
-  const x = t(u), d = u.data, all = await vacancies(), l = all.filter((v) => (!d.city || key(v.city) === d.city) && (!d.kind || kindOf(v) === d.kind) && (d.housing !== "yes" || v.housing) && (d.who !== "pair" || v.couples !== "no"))
+  const x = t(u), d = u.data, all = await vacancies(), l = all.filter((v) => inCity(v, d.city) && fits(v, ofData(d)))
     .sort((a, b) => d.who === "pair" ? +(b.couples === "yes") - +(a.couples === "yes") : 0);
-  const end = [[btn(x.change, "b:when")], [btn(x.again, "find")]];
-  if (!l.length) return ask(u, x.empty, [...(d.city ? [[btn(x.cities, "c:any")]] : []), ...end]);
+  const end = [[btn(x.sub, "sub")], [btn(x.change, "b:when")], [btn(x.again, "find")]];
+  if (!l.length) return ask(u, x.empty, [end[0], ...(d.city ? [[btn(x.cities, "c:any")]] : []), ...end.slice(1)]);
   // Короткий список для порівняння, далі картки
-  const line = (v: Any, i: number) => `${i + 1}. <b>${esc(cut(v.title, 60))}</b>, ${esc(cut(v.city, 40))}\n${[rate(v, x.hour), v.schedule && cut(v.schedule, 60), v.housing ? "🏠 " + cut(v.housing_details || x.given, 60) : x.nohouse].filter(Boolean).map(esc).join(" • ")}`;
-  if (!from) await ask(u, `${x.found}: ${l.length}${x.note ? "\n" + x.note : ""}\n\n${l.slice(0, 15).map(line).join("\n\n")}`, []);
+  if (!from) await ask(u, `${x.found}: ${l.length}${x.note ? "\n" + x.note : ""}\n\n${l.slice(0, 15).map((v, i) => line(v, i, x)).join("\n\n")}`, []);
   for (const v of l.slice(from, from + 5)) await sendCard(u, v, all);
   return from + 5 < l.length ? say(u.tg_id, `${x.left}: ${l.length - from - 5}`, [[btn(x.next, "m:" + (from + 5))], ...end]) : say(u.tg_id, x.all, [...end, [btn(x.mine, "mine")]]);
 }
@@ -155,19 +211,27 @@ async function handle(up: Any) {
   if (cmd === "/lang" || act === "lang" || (cmd === "/start" && !u.lang)) { await save(u, { step: "" }); return askLang(u); }
   if (/^l:(uk|pl|ru|en)$/.test(act)) { await save(u, { lang: act.slice(2), step: "" }); return ask(u, t(u).hello, home(u)); }
   if (cmd === "/start" || act === "home") { await save(u, { step: "" }); return ask(u, x.hello, home(u)); }
-  if (cmd === "/jobs" || act === "find") return askCity(u);
+  if (cmd === "/jobs" || act === "find") { u.data = { ...u.data, sub: false }; return askCity(u); }
+  if (cmd === "/alerts" || act === "subs") { await save(u, { step: "", data: { ...u.data, sub: false } }); return subs(u); }
+  if (act === "subadd") { u.data = { ...u.data, sub: true }; return askCity(u); }
+  if (act === "sub") return subscribe(u);
+  if (act === "subcity") { const c = u.data.typed; if (!c) return say(id, x.old, home(u)); await save(u, { step: "", data: { sub: true, city: key(c), name: c } }); return askKind(u); }
+  if (act === "suboff") { must(await sb.rpc("bot_sub_del", { p_tg: id })); return say(id, x.offok, home(u)); }
+  if (act === "still") return say(id, x.stillok, home(u));
+  if (/^x:[0-9a-f-]{36}$/.test(act)) { must(await sb.rpc("bot_sub_del", { p_tg: id, p_id: act.slice(2) })); return subs(u); }
+  if (/^o:[0-9a-f-]{36}$/.test(act)) { const all = await vacancies(), v = all.find((y) => y.id === act.slice(2)); return v ? sendCard({ ...u, data: {} }, v, all) : say(id, x.closed, home(u)); }
   if (cmd === "/my" || act === "mine") {
     const l = must(await sb.rpc("bot_mine", { p_tg: id })) as Any[];
     return say(id, l.length ? `<b>${x.my}</b>\n\n` + l.map((a) => `• ${esc([a.title, a.city].filter(Boolean).join(", "))}: ${x.st[a.status] || x.st.new}`).join("\n") : x.nomy, home(u));
   }
   if (act.startsWith("c:")) {
     if (act === "c:any") { await save(u, { data: { ...u.data, city: "" } }); return results(u); }
-    const city = act === "c:all" ? "" : (u.data.list || [])[+act.slice(2)]; if (city === undefined) return askCity(u);
-    await save(u, { step: "", data: { ...u.data, city } }); return askKind(u);
+    const name = act === "c:all" ? "" : (u.data.list || [])[+act.slice(2)]; if (name === undefined) return askCity(u);
+    await save(u, { step: "", data: { ...u.data, city: key(name), name } }); return askKind(u);
   }
   if (/^k:(all|store|lift|prod|food|other)$/.test(act)) { await save(u, { data: { ...u.data, kind: act === "k:all" ? "" : act.slice(2) } }); return askWho(u); }
   if (act === "w:solo" || act === "w:pair") { await save(u, { data: { ...u.data, who: act.slice(2) } }); return askHouse(u); }
-  if (act === "h:yes" || act === "h:no") { await save(u, { data: { ...u.data, housing: act.slice(2) } }); return askWhen(u); }
+  if (act === "h:yes" || act === "h:no") { await save(u, { data: { ...u.data, housing: act.slice(2) } }); return u.data.sub ? subscribe(u) : askWhen(u); }
   if (/^s:(now|2w|later)$/.test(act)) { await save(u, { data: { ...u.data, start: act.slice(2) } }); return results(u); }
   if (act === "b:kind") return askKind(u, true);
   if (act === "b:who") return askWho(u);
@@ -184,9 +248,11 @@ async function handle(up: Any) {
   if (act) return say(id, x.old, home(u));
 
   if (u.step === "city" && text) {
-    const c = cities(await vacancies()), k = key(text), hit = c.find((y) => y.k === k) || (k.length > 2 ? c.find((y) => y.k.startsWith(k)) : undefined);
-    if (!hit) return say(id, x.nocity(esc(cut(text, 40))), [[btn(x.cities, "c:all")]]);
-    await save(u, { step: "", data: { ...u.data, city: hit.k } }); return askKind(u);
+    const l = await vacancies(), c = cities(l), k = key(text), name = text.replace(/\s+/g, " "), real = /^\p{L}[\p{L} .'’()-]{1,39}$/u.test(name);
+    const hit = c.find((y) => y.k === k) || (real && l.some((v) => inCity(v, k)) ? { k, name } : undefined) || (k.length > 2 ? c.find((y) => y.k.startsWith(k)) : undefined);
+    if (!hit && !real) return say(id, u.data.sub ? x.badcity : x.nocity(esc(cut(text, 40))), u.data.sub ? [] : [[btn(x.cities, "c:all")]]);
+    if (!hit && !u.data.sub) { await save(u, { data: { ...u.data, typed: name } }); return say(id, x.nocity(esc(name)), [[btn(x.subcity(name), "subcity")], [btn(x.cities, "c:all")]]); }
+    await save(u, { step: "", data: { ...u.data, city: hit?.k || k, name: hit?.name || name } }); return askKind(u);
   }
   if (u.step === "name" && text) {
     const name = text.replace(/\s+/g, " "); if (name.length < 2 || name.length > 80 || !/\p{L}{2}/u.test(name) || /[\d<>@/]/.test(name)) return say(id, x.badname);
@@ -207,7 +273,7 @@ let ready: Promise<string> | null = null;
 const connect = () => ready ??= (async () => {
   const me = await tg("getMe");
   await tg("setWebhook", { url: Deno.env.get("SUPABASE_URL") + "/functions/v1/tg-bot", secret_token: await hook(), allowed_updates: ["message", "callback_query"] });
-  const cmds = (l: keyof typeof TX) => ["jobs", "my", "lang", "delete"].map((command, i) => ({ command, description: TX[l].cmd[i] }));
+  const cmds = (l: keyof typeof TX) => ["jobs", "alerts", "my", "lang", "delete"].map((command, i) => ({ command, description: TX[l].cmd[i] }));
   await Promise.all([tg("setMyCommands", { commands: cmds("uk") }), ...LANGS.map(([l]) => tg("setMyCommands", { commands: cmds(l), language_code: l }))]);
   return me.username as string;
 })().catch((e) => { ready = null; throw e; });
@@ -218,6 +284,11 @@ Deno.serve(async (req) => {
   const p = new URL(req.url).searchParams;
   if (req.method === "GET" && p.has("card")) { try { return await picture(p.get("card")!, p.get("k") || ""); } catch (e) { console.error("card", (e as Error).message); return json({ error: "Помилка" }, 500); } }
   if (req.method === "GET") { try { return json({ ok: true, username: await connect() }); } catch (e) { console.error((e as Error).message); return json({ ok: false, reason: "telegram" }); } }
+  if (req.method === "POST" && p.has("run")) { // відповідаємо одразу, розсилка йде далі
+    const job = run().catch((e) => console.error("run", (e as Error).message || e)), rt = (globalThis as Any).EdgeRuntime;
+    if (rt?.waitUntil) rt.waitUntil(job); else await job;
+    return json({ ok: true });
+  }
   if (req.method !== "POST" || req.headers.get("x-telegram-bot-api-secret-token") !== await hook()) return json({ error: "Немає доступу" }, 401);
   let up: Any = null;
   try { up = await req.json(); await handle(up); }

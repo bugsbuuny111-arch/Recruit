@@ -187,7 +187,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, botWait:false, fb:null, ch:{} };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, demand:[], botWait:false, fb:null, ch:{} };
 
 // Чистий вигляд при кожному вході, виході чи переході з прикладів: чужий пошук і фільтри не переносяться
 const resetView = () => { S.q = {}; S.city = {}; S.sort = {}; S.fil = Object.fromEntries(TABLES.map(t => [t, ''])); S.tab = 'home'; S.sub = 'pay'; S.pub = 'posts'; S.more = false; S.lead = ''; S.src = ''; S.grp = 'stage'; S.fold = {}; };
@@ -293,7 +293,7 @@ function demoTerms(){
 function demoData(){
   S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2' }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
   S.team = [{ user_id:'me', display_name:'Я' }, { user_id:'u2', display_name:'Партнерка' }];
-  S.bot = { ok:true, c:{ enabled:true } };
+  S.bot = { ok:true, c:{ enabled:true } }; S.demand = [{ city:'Лодзь', people:5 }, { city:'Познань', people:3 }, { city:'', people:1 }];
   S.ch = { mail:{ kind:'mail', contact:'praca@example.com', note:'Перевіряти вранці та ввечері.', updated_at:new Date().toISOString() } };
   S.fb = { name:'Олена Приклад', url:'https://www.facebook.com/', friends:1240, group_count:24, note:'Не більше 5 постів на день.', updated_at:new Date().toISOString() };
   const now = Date.now(), iso = h => new Date(now + h*36e5).toISOString(), day = n => ymd(new Date(now + n*864e5));
@@ -656,6 +656,7 @@ const chanEdit = k => sheet(CHAN[k].n, `<form data-form="chan" data-k="${k}">${C
 function botSheet(){
   const b = S.bot, link = b?.username ? 'https://t.me/' + b.username : '', wk = S.apps.filter(a => new Date(a.created_at) > Date.now() - 7 * 864e5).length;
   sheet('Telegram-бот', `<div class="card det">${dr('ok', botState()[1] === 'ok' ? 'gr' : 'or', 'Стан', botState()[0])}${dr('send', 'tgc', 'Адреса', b?.username && '@' + b.username)}${dr('case', '', 'Вакансій показує', String(S.d.vacancies.filter(v => v.status === 'active' && v.in_bot).length))}${dr('users', 'gr', 'Відгуків за 7 днів', String(wk))}${dr('doc', 'pu', 'Відгуків усього', String(S.apps.length))}</div>
+  <div class="card" style="margin-top:12px"><b>Де чекають на роботу</b><p class="small mute" style="margin-top:4px">Ці люди попросили бота написати, коли з’явиться вакансія. Він напише їм сам приблизно за 10 хвилин після того, як ти її додаси (удень, з 9 до 20).</p>${S.demand.length ? S.demand.slice(0, 12).map(x => `<div class="row sp" style="padding:8px 0"><span style="overflow-wrap:anywhere">${esc(x.city || 'Будь-яке місто')}</span><b style="flex:none">${plural(x.people, 'людина', 'людини', 'людей')}</b></div>`).join('') : '<p class="small" style="margin-top:8px">Поки ніхто не підписався.</p>'}</div>
   <div class="acts">${link ? `<a class="btn full" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Відкрити бота</a><button class="btn ghost a full" data-act="botCopy" data-id="${esc(link)}">Скопіювати посилання</button>` : ''}<button class="btn ghost full" data-act="settings">Налаштування бота</button></div>`, { icon:tile('send', 'tgc', 1), sub:'Дані оновлюються самі' });
 }
 const DEF = { vacancies:{ status:'active', rate_type:'netto', in_bot:true }, candidates:{ status:'new' }, publications:{ status:'planned' }, conversations:{ status:'new' }, commissions:{ status:'expected' }, agencies:{ commission_type:'netto', is_active:true } };
@@ -770,7 +771,7 @@ function pushCard(){
   return `<div class="card">${PUSH.map(([k, l]) => `<label class="c"><span class="g">${l}</span><input type="checkbox" role="switch" class="sw" data-push="${k}" ${S.push.wants.includes(k) ? 'checked' : ''}></label>`).join('')}<div class="acts"><button class="btn ghost a" data-act="pushTest">Перевірити</button><button class="btn ghost" data-act="pushOff">Вимкнути</button></div></div>`;
 }
 // Бот працює на сервері, тут лише стан і те, що бачить кандидат у згоді RODO
-const loadBot = async () => { S.bot = null; if (S.demo) return; const [c, r] = await Promise.all([q(S.sb.from('bot_config').select('owner_id,admin_name,admin_contact,enabled').maybeSingle()), fetch(CFG.url + '/functions/v1/tg-bot').then(x => x.json()).catch(() => ({ reason:'telegram' }))]); S.bot = { c, ...r }; };
+const loadBot = async () => { S.bot = null; if (S.demo) return; const [c, d, r] = await Promise.all([q(S.sb.from('bot_config').select('owner_id,admin_name,admin_contact,enabled').maybeSingle()), q(S.sb.rpc('bot_demand')).catch(() => []), fetch(CFG.url + '/functions/v1/tg-bot').then(x => x.json()).catch(() => ({ reason:'telegram' }))]); S.bot = { c, ...r }; S.demand = d || []; };
 function botCard(){
   const b = S.bot, c = b?.c || {}, link = b?.username ? 'https://t.me/' + b.username : '';
   if (!b) return '<div class="card"><p class="small mute">Не вдалося перевірити бота. Відкрий налаштування ще раз.</p></div>';
