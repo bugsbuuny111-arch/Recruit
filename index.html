@@ -346,7 +346,8 @@ const DEAL = { zlecenie:'umowa zlecenie', o_prace:'umowa o pracę', tymczasowa:'
 const hasAg = s => !!s && S.d.agencies.some(a => a.name.trim().length > 2 && s.toLowerCase().includes(a.name.trim().toLowerCase()));
 const pub = s => hasAg(s) ? '' : s;
 // Чого кандидату бракує в боті
-const lacks = v => v.status !== 'active' || !v.in_bot ? [] : [!v.schedule && 'графік', !v.contract && 'договір', v.housing && !pub(v.housing_details) && 'умови житла', (v.details || '').length < 120 && 'обов’язки', v.city && !CITY.known(v.city) && 'велике місто поруч'].filter(Boolean);
+const TRF = ['title', 'city', 'schedule', 'housing_details', 'conditions', 'details'], noTr = v => v.tr ? ['pl', 'ru', 'en'].filter(l => TRF.some(f => v[f] && !v.tr[l]?.[f])).map(l => l.toUpperCase()) : []; // мови, якими вакансію ще не перекладено
+const lacks = v => v.status !== 'active' || !v.in_bot ? [] : [!v.schedule && 'графік', !v.contract && 'договір', v.housing && !pub(v.housing_details) && 'умови житла', (v.details || '').length < 120 && 'обов’язки', v.city && !CITY.known(v.city) && 'велике місто поруч', noTr(v).length && `переклад ${noTr(v).join(', ')}`].filter(Boolean);
 function postText(v){
   return [`📍 ${v.city} | ${v.title}`, '', rate(v) && `💰 ${rate(v)}`, pub(v.schedule) && `🕒 ${v.schedule}`, v.contract && `📄 ${DEAL[v.contract]}`, v.housing && `🏠 Житло${pub(v.housing_details) ? ': ' + v.housing_details : ' надається'}`, pub(v.conditions) && `\n${v.conditions}`, pub(v.details) && `\n${v.details}`, '\n✉️ Пиши в особисті повідомлення.'].filter(x => x || x === '').join('\n');
 }

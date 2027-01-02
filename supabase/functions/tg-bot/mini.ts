@@ -19,7 +19,7 @@ export async function whoIs(init: string, token: string, now = Date.now()): Prom
   try { const u = JSON.parse(p.get("user") || ""); return Number.isSafeInteger(u.id) && !u.is_bot ? u : null; } catch { return null; }
 }
 
-export function mini({ sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach, AD, TOKEN, json }: Any) {
+export function mini({ loc, noted, mineIn, sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach, AD, TOKEN, json }: Any) {
   const rpc = async (f: string, o: Any) => must(await sb.rpc(f, o));
   const cut = (v: unknown, n: number) => String(v ?? "").slice(0, n);
   async function state(u: Any, cfg: Any, adv: Any) {
@@ -27,8 +27,8 @@ export function mini({ sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach
     const [jobs, mine, subs, to, me] = await Promise.all([vacancies(), rpc("bot_mine", { p_tg: id }), rpc("bot_sub_list", { p_tg: id }), reach(), adv.on || adv.mine ? AD.rpc("me", { p_tg: id }) : null]);
     const order = (o: Any) => o && { no: o.no, name: o.name, email: o.email, firm: o.firm, price: o.price, status: o.status, until: o.until };
     return {
-      lang: l, langs: LANGS, name: u.name || u.ad_name || "", phone: u.phone || u.ad_phone || "", agreed: !!u.consent_at, contact: to, mine,
-      jobs: await Promise.all(jobs.map(async (v: Any) => ({ id: v.id, title: v.title, city: v.city, rate_min: v.rate_min, rate_max: v.rate_max, rate_type: v.rate_type, schedule: v.schedule, contract: v.contract, housing: v.housing, housing_details: v.housing_details, couples: v.couples, conditions: v.conditions, details: v.details, ad: !!v.ad, by: v.by_name, mail: v.by_mail, kind: kindOf(v), pic: await picUrl(v, jobs) }))),
+      lang: l, langs: LANGS, name: u.name || u.ad_name || "", phone: u.phone || u.ad_phone || "", agreed: !!u.consent_at, contact: to, mine: mineIn(mine, jobs, x),
+      jobs: await Promise.all(jobs.map(async (o: Any, _i: number, _l: Any, v = loc(o, x)) => ({ id: v.id, place: o.city, note: noted(o, x), title: v.title, city: v.city, rate_min: v.rate_min, rate_max: v.rate_max, rate_type: v.rate_type, schedule: v.schedule, contract: v.contract, housing: v.housing, housing_details: v.housing_details, couples: v.couples, conditions: v.conditions, details: v.details, ad: !!v.ad, by: v.by_name, mail: v.by_mail, kind: kindOf(o), pic: await picUrl(o, jobs) }))),
       subs: (subs || []).map((s: Any) => ({ id: s.id, city: s.city, kind: s.kind, housing: s.housing, pair: s.pair })),
       // Готові тексти бота, щоб не перекладати їх удруге. Імена в них уже екрановано
       tx: { kinds: x.kinds, any: x.any, st: x.st, consent: x.consent(esc(cfg.admin_name), esc(cfg.admin_contact)), adconsent: y.consent("{n}", "{e}"), ok: x.ok, adok: y.applied, dup: x.dup, closed: x.closed, limit: x.limit, badname: y.badname, badphone: x.badphone, badcity: x.badcity, sublimit: x.sublimit, del: x.del, gone: x.gone0, note: x.note, hi: x.hi },

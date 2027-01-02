@@ -21,7 +21,7 @@ async function sha256(s: string) {
   return [...b].map(x => x.toString(16).padStart(2, "0")).join("");
 }
 
-type F = "text" | "long" | "num" | "day" | "link" | "bool" | "int" | "web" | "id" | "time" | "date" | string[];
+type F = "text" | "long" | "num" | "day" | "link" | "bool" | "int" | "web" | "tr" | "id" | "time" | "date" | string[];
 const SHARED = ["agencies", "vacancies"]; // тут показуємо ще й mine: чи створив запис власник ключа
 const T: Record<string, { out: string; order: string; fields: Record<string, F>; req: string[]; write: string[] }> = {
   agencies: {
@@ -29,8 +29,8 @@ const T: Record<string, { out: string; order: string; fields: Record<string, F>;
     fields: { name: "text", commission_amount: "num", commission_amount_max: "num", commission_type: ["netto", "gross"], payout_condition: ["14d", "30d", "split_14_30", "hourly"], payout_day: "day", invoice_required: "bool", contact_name: "text", contact_link: "link", is_active: "bool" },
     req: ["name"], write: ["POST", "PATCH"] },
   vacancies: {
-    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,contract,housing,housing_details,couples,conditions,details,image_url,in_bot,description,status,created_at,owner_id", order: "created_at",
-    fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", contract: ["zlecenie", "o_prace", "tymczasowa", "b2b"], housing: "bool", housing_details: "text", couples: ["yes", "no"], conditions: "long", details: "long", image_url: "web", in_bot: "bool", description: "long", status: ["active", "paused", "closed"] },
+    out: "id,title,city,agency_id,rate_min,rate_max,rate_type,schedule,contract,housing,housing_details,couples,conditions,details,image_url,tr,in_bot,description,status,created_at,owner_id", order: "created_at",
+    fields: { title: "text", city: "text", agency_id: "id", rate_min: "num", rate_max: "num", rate_type: ["netto", "brutto"], schedule: "text", contract: ["zlecenie", "o_prace", "tymczasowa", "b2b"], housing: "bool", housing_details: "text", couples: ["yes", "no"], conditions: "long", details: "long", image_url: "web", tr: "tr", in_bot: "bool", description: "long", status: ["active", "paused", "closed"] },
     req: ["title", "city"], write: ["POST", "PATCH"] },
   candidates: {
     out: "id,full_name,city,status,vacancy_id,agency_id,start_date,end_date,source,phone,consent_at,created_at", order: "created_at",
@@ -57,6 +57,14 @@ function clean(t: string, body: Row, create: boolean): Row {
     else if (f === "num") { const n = Number(v); if (!isFinite(n) || n < 0) throw new Bad(400, k + " має бути числом"); o[k] = n; }
     else if (f === "int") { const n = Number(v); if (!Number.isInteger(n) || n < 0 || n > 1e9) throw new Bad(400, k + " має бути цілим числом"); o[k] = n; }
     else if (f === "web") { const s = String(v).trim(); if (!/^https?:\/\//i.test(s) || s.length > 500) throw new Bad(400, k + " має починатися з https://"); o[k] = s; }
+    else if (f === "tr") { // переклади: лише три мови й текстові поля
+      if (typeof v !== "object" || Array.isArray(v)) throw new Bad(400, k + " має бути об’єктом {pl, ru, en}");
+      const r: Row = {}, max: Record<string, number> = { title: 200, city: 200, schedule: 200, housing_details: 200, conditions: 5000, details: 5000 };
+      for (const [l, g] of Object.entries(v as Row)) {
+        if (!["pl", "ru", "en"].includes(l) || !g || typeof g !== "object" || Array.isArray(g)) throw new Bad(400, k + ": мови pl | ru | en, у кожній об’єкт із полями");
+        r[l] = {}; for (const [n, s] of Object.entries(g as Row)) { if (!Object.hasOwn(max, n) || typeof s !== "string") throw new Bad(400, `${k}.${l}: ${Object.keys(max).join(" | ")}`); if (s.trim()) r[l][n] = s.trim().slice(0, max[n]); }
+      }
+      o[k] = r; }
     else if (f === "day") { const n = Number(v); if (!Number.isInteger(n) || n < 1 || n > 31) throw new Bad(400, k + " має бути числом від 1 до 31"); o[k] = n; }
     else if (f === "link") { const s = String(v).trim().slice(0, 500); if (!/^(https?|viber|tg):\/\//i.test(s)) throw new Bad(400, k + " має починатися з https://, viber:// або tg://"); o[k] = s; }
     else if (f === "bool") { if (typeof v !== "boolean") throw new Bad(400, k + ": true | false"); o[k] = v; }

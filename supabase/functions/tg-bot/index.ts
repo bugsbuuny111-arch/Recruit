@@ -35,12 +35,18 @@ const rate = (v: Any, h: string) => v.rate_min == null && v.rate_max == null ? "
 const cut = (s: string, n: number) => s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
 const DEAL: Record<string, string> = { zlecenie: "umowa zlecenie", o_prace: "umowa o pracę", tymczasowa: "praca tymczasowa", b2b: "B2B" };
 // «Житло агенції 800 zł» пишемо як є, без «Житло: Житло…»
-const house = (v: Any, x: Any) => { const s = esc(cut(String(v.housing_details || x.given).trim().replace(/\.$/, ""), 120)); return !v.housing ? x.nohouse : /^(житло|mieszkanie|zakwaterowanie)/i.test(s) ? s : `${x.housing}: ${s}`; };
+const house = (v: Any, x: Any) => { const s = esc(cut(String(v.housing_details || x.given).trim().replace(/\.$/, ""), 120)); return !v.housing ? x.nohouse : /^(житло|mieszkanie|zakwaterowanie|жиль|housing)/i.test(s) ? s : `${x.housing}: ${s}`; };
+// Вакансія мовою людини. Чого не перекладено, лишається оригіналом; сховане в оригіналі не показуємо й тут. Тип роботи, відстань і картинку рахуємо з оригіналу
+const TRF = ["title", "city", "schedule", "housing_details", "conditions", "details"];
+const loc = (v: Any, x: Any): Any => { const s = v.tr?.[LANGS.find(([l]) => TX[l] === x)?.[0] || "uk"]; return s ? { ...v, ...Object.fromEntries(TRF.filter((f) => v[f] && s[f]).map((f) => [f, s[f]])) } : v; };
+const noted = (v: Any, x: Any) => { const s = v.tr?.[LANGS.find(([l]) => TX[l] === x)?.[0] || "uk"]; return TRF.some((f) => v[f] && !s?.[f]) ? x.note : ""; }; // «описи поки українською» — лише там, де це правда
+const mineIn = (l: Any[], all: Any[], x: Any) => l.map((m) => { const v = all.find((y) => y.title === m.title && y.city === m.city), w = v && loc(v, x); return w ? { ...m, title: w.title, city: w.city } : m; });
 const far = (n: number) => n ? ` (≈${n} km)` : "";
 // Суцільний опис розкладаємо на пункти: по рядках і реченнях. Скорочення («вул. Довга») не рвемо
 const points = (s: string) => String(s).split(/\n+|(?<=[\p{L}\d)°%]{3}[.!?])\s+(?=[\p{Lu}\d])/u).map((y) => y.replace(/^[\s•*–—-]+/, "").trim()).filter(Boolean).map((y) => "• " + esc(y)).join("\n");
 // Коротка картка: лише факти, кожен своїм рядком. Розгорнута: ще умови й опис пунктами
 const card = (v: Any, x: Any, n = 0, open = false) => {
+  v = loc(v, x);
   const no = [!v.schedule && x.sched, !DEAL[v.contract] && x.contract].filter(Boolean).join(", ").toLowerCase();
   const facts = [`<b>${esc(v.title)}</b>\n`, `📍 ${esc(v.city)}${far(n)}`, rate(v, x.hour) && `💰 ${esc(rate(v, x.hour))}`, `🏠 ${house(v, x)}`, v.schedule && `🕒 ${esc(open ? v.schedule : cut(v.schedule, 120))}`,
     DEAL[v.contract] && `📄 ${DEAL[v.contract]}`, v.couples === "yes" && x.pairs, no && `❔ ${no[0].toUpperCase() + no.slice(1)}: ${x.ask}`, v.by_name && `🤝 ${x.partner}: ${esc(v.by_name)}`].filter(Boolean).join("\n");
@@ -77,7 +83,9 @@ async function sendCard(u: Any, v: Any, all: Any[], head = "", more: Any[][] = [
     if (v.ad) all = [v]; // картинка партнера не залежить від решти вакансій
     if (v.look === "text") return await say(id, h + card(v, x, n, !!own) + note, rows);
     if (v.look === "own" && v.photo) return await send(v.photo);
-    if (v.image_url) try { return await via(await sha(["img", TOKEN, v.image_url].join("|")), v.image_url); }
+    // На готовій картинці текст українською, тому іншими мовами шлемо чисте фото з bot/v/foto/
+    const pic = x === TX.uk ? v.image_url : v.image_url?.replace(/^(https:\/\/bugsbuuny111-arch\.github\.io\/Recruit\/bot\/v\/)([\w-]+\.jpg)$/, "$1foto/$2");
+    if (pic) try { return await via(await sha(["img", TOKEN, pic].join("|")), pic); }
     catch (e) { const m = (e as Error).message || ""; if (!/: 400 /.test(m)) throw e; console.error("image", m); } // посилання не відкрилося — малюємо самі
     const { art, bg } = look(v, all), k = await sign(v, art, bg);
     return await via(k, `${Deno.env.get("SUPABASE_URL")}/functions/v1/tg-bot?card=${v.id}&k=${k}`);
@@ -191,7 +199,7 @@ async function contacts(u: Any) {
     [...(phone ? [url("✈️ Telegram", `https://t.me/+${phone}?text=${encodeURIComponent(x.hi)}`), url("💜 Viber", `${PAGE}viber=${phone}${q}`)] : []), ...(mail ? [url("✉️ " + x.mail, `${PAGE}mail=${encodeURIComponent(mail)}${q}`)] : []), [btn(x.back, "home")]]);
 }
 // Рядок списку: назва, ставка, місце й житло. Решта — у картці, тому всі рядки однакові
-const line = (v: Any, i: number, x: Any, n = 0) => `<b>${i + 1}. ${esc(cut(v.title, 60))}</b>\n${[rate(v, x.hour) && "💰 " + esc(rate(v, x.hour)), `📍 ${esc(cut(v.city, 40))}${far(n)}  •  ${v.housing ? "🏠 " + x.housing : x.nohouse}`].filter(Boolean).join("\n")}`;
+const line = (o: Any, i: number, x: Any, n = 0, v = loc(o, x)) => `<b>${i + 1}. ${esc(cut(v.title, 60))}</b>\n${[rate(v, x.hour) && "💰 " + esc(rate(v, x.hour)), `📍 ${esc(cut(v.city, 40))}${far(n)}  •  ${v.housing ? "🏠 " + x.housing : x.nohouse}`].filter(Boolean).join("\n")}`;
 // Кнопки з номерами зі списку, до чотирьох у ряд
 const nums = (l: Any[], act: string, from = 0) => { const b = l.map((v, i) => btn(String(from + i + 1), act + v.id)), w = b.length > 4 && b.length < 7 ? 3 : 4, rows: Any[][] = []; for (let i = 0; i < b.length; i += w) rows.push(b.slice(i, i + w)); return rows; };
 
@@ -266,7 +274,7 @@ async function results(u: Any, at = 0) {
   if (!l.length) return ask(u, `${head}\n${x.empty}`, [end[0], ...(d.city ? [[btn(x.cities, "c:any")]] : []), ...end.slice(1)]);
   const last = Math.ceil(l.length / PER) - 1, p = Math.min(Math.floor(at / PER), last), from = p * PER, part = l.slice(from, from + PER);
   const turn = last ? [[btn("⬅️", "m:" + (p ? p - 1 : last) * PER), btn(`${p + 1} / ${last + 1}`, "m:" + from), btn("➡️", "m:" + (p < last ? p + 1 : 0) * PER)]] : [];
-  return ask(u, `${head}${x.found}: ${l.length}\n\n${part.map((v, i) => line(v, from + i, x, km(v, d))).join("\n\n")}\n\n👇 ${x.tap}${x.note ? `\n<i>${x.note}</i>` : ""}`, [...nums(part, "v:", from), ...turn, ...end]);
+  return ask(u, `${head}${x.found}: ${l.length}\n\n${part.map((v, i) => line(v, from + i, x, km(v, d))).join("\n\n")}\n\n👇 ${x.tap}${part.some((v) => noted(v, x)) ? `\n<i>${x.note}</i>` : ""}`, [...nums(part, "v:", from), ...turn, ...end]);
 }
 // Картка зі списку замінює список; стрілки гортають, «До списку» повертає на ту саму сторінку
 async function openCard(u: Any, id: string) {
@@ -312,7 +320,7 @@ async function applied(u: Any, r: string, thanks: string) {
 }
 
 const AD = ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut });
-const MINI = mini({ sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach, AD, TOKEN, json });
+const MINI = mini({ loc, noted, mineIn, sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach, AD, TOKEN, json });
 async function handle(up: Any) {
   const q = up.callback_query, msg = up.message || q?.message, from = q?.from || msg?.from;
   if (!from || from.is_bot || msg?.chat?.type !== "private") return;
@@ -351,7 +359,7 @@ async function handle(up: Any) {
   if (/^v:[0-9a-f-]{36}$/.test(act)) return openCard(u, act.slice(2));
   if (act === "res") return results(u);
   if (cmd === "/my" || act === "mine") {
-    const l = must(await sb.rpc("bot_mine", { p_tg: id })) as Any[];
+    const l = mineIn(must(await sb.rpc("bot_mine", { p_tg: id })) as Any[], await vacancies(), x);
     return ask(u, l.length ? `<b>${x.my}</b>\n\n` + l.map((a, i) => `<b>${i + 1}. ${esc(a.title)}</b>\n${a.city ? `📍 ${esc(a.city)}  •  ` : ""}${x.st[a.status] || x.st.new}`).join("\n\n") : x.nomy, [[btn(x.find, "find")], [btn(x.menu0, "home")]]);
   }
   if (act.startsWith("c:")) {
