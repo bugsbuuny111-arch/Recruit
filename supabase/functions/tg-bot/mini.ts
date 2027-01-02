@@ -25,7 +25,7 @@ export function mini({ loc, noted, mineIn, sb, tg, must, esc, save, vacancies, k
   async function state(u: Any, cfg: Any, adv: Any) {
     const l = langOf(u), x = TX[l], y = AX[l], id = u.tg_id;
     const [jobs, mine, subs, to, me] = await Promise.all([vacancies(), rpc("bot_mine", { p_tg: id }), rpc("bot_sub_list", { p_tg: id }), reach(), adv.on || adv.mine ? AD.rpc("me", { p_tg: id }) : null]);
-    const order = (o: Any) => o && { no: o.no, name: o.name, email: o.email, firm: o.firm, price: o.price, status: o.status, until: o.until };
+    const order = (o: Any) => o && { no: o.no, name: o.name, email: o.email, firm: o.firm, price: o.price, days: o.days, status: o.status, until: o.until };
     return {
       lang: l, langs: LANGS, name: u.name || u.ad_name || "", phone: u.phone || u.ad_phone || "", agreed: !!u.consent_at, contact: to, mine: mineIn(mine, jobs, x),
       jobs: await Promise.all(jobs.map(async (o: Any, _i: number, _l: Any, v = loc(o, x)) => ({ id: v.id, place: o.city, note: noted(o, x), title: v.title, city: v.city, rate_min: v.rate_min, rate_max: v.rate_max, rate_type: v.rate_type, schedule: v.schedule, contract: v.contract, housing: v.housing, housing_details: v.housing_details, couples: v.couples, conditions: v.conditions, details: v.details, ad: !!v.ad, by: v.by_name, mail: v.by_mail, kind: kindOf(o), pic: await picUrl(o, jobs) }))),
@@ -33,9 +33,9 @@ export function mini({ loc, noted, mineIn, sb, tg, must, esc, save, vacancies, k
       // Готові тексти бота, щоб не перекладати їх удруге. Імена в них уже екрановано
       tx: { kinds: x.kinds, any: x.any, st: x.st, consent: x.consent(esc(cfg.admin_name), esc(cfg.admin_contact)), adconsent: y.consent("{n}", "{e}"), ok: x.ok, adok: y.applied, dup: x.dup, closed: x.closed, limit: x.limit, badname: y.badname, badphone: x.badphone, badcity: x.badcity, sublimit: x.sublimit, del: x.del, gone: x.gone0, note: x.note, hi: x.hi },
       adv: me && {
-        on: adv.on, price: adv.price, blik: me.open?.status === "new" ? adv.blik : null, payee: me.open?.status === "new" ? adv.payee : null, open: order(me.open), access: order(me.access), last: order(me.last),
+        on: adv.on, price: adv.price, days: adv.days, blik: me.open?.status === "new" ? adv.blik : null, payee: me.open?.status === "new" ? adv.payee : null, open: order(me.open), access: order(me.access), last: order(me.last),
         ads: me.ads.map((a: Any) => ({ id: a.id, status: a.status, approved: a.approved, note: a.note, leads: a.leads, title: a.title, city: a.city, rate_min: a.rate_min, rate_max: a.rate_max, rate_type: a.rate_type, schedule: a.schedule, contract: a.contract, housing: a.housing, housing_details: a.housing_details, couples: a.couples, details: a.details, look: a.look, photo: !!a.photo })),
-        tx: { st: y.st, f: y.f, looks: y.looks, bad: y.bad, rules: y.rules("{n}", "{e}", "{p}"), q: y.q, bademail: y.bademail, badfirm: y.badfirm, badcode: y.badcode, slow: y.slow, oldcode: y.oldcode, nomail: y.nomail, max: y.max, many: y.many, noaccess: y.noaccess, empty: y.empty, inreview: y.inreview, recheck: y.recheck, delq: y.delq, delmine: y.delmine, unsure: y.unsure, over: y.over, notyet: y.notyet },
+        tx: { st: y.st, f: y.f, looks: y.looks, bad: y.bad, rules: y.rules("{n}", "{e}", "{p}", 30), q: y.q, bademail: y.bademail, badfirm: y.badfirm, badcode: y.badcode, slow: y.slow, oldcode: y.oldcode, nomail: y.nomail, noaccess: y.noaccess, empty: y.empty, inreview: y.inreview, recheck: y.recheck, delq: y.delq, delmine: y.delmine, unsure: y.unsure, over: y.over, notyet: y.notyet },
       },
     };
   }
@@ -86,11 +86,11 @@ export function mini({ loc, noted, mineIn, sb, tg, must, esc, save, vacancies, k
       Object.assign(patch, h, { rate_type: f.rate_type, contract: f.contract, look: f.look, housing: f.housing === true, couples: f.couples === "yes" || f.couples === "no" ? f.couples : null });
       const me = await AD.rpc("me", { p_tg: id }), had = sid && me.ads.find((a: Any) => a.id === sid); if (sid && !had) return "closed";
       if (f.look === "own") { const pic = b.photo ? await upload(id, b.photo) : had?.photo; if (!pic) return "bad:photo"; patch.photo = pic; }
-      const ad = sid || await AD.rpc("new", { p_tg: id }); if (!ad) return me.access ? "many" : "noaccess";
+      const ad = sid || await AD.rpc("new", { p_tg: id }); if (!ad) return "noaccess";
       if (await AD.rpc("set", { p_tg: id, p_ad: ad, p_patch: patch }) !== "ok") return "closed";
-      const r = await AD.rpc("send", { p_tg: id, p_ad: ad }); return r === "limit" ? "max" : r;
+      const r = await AD.rpc("send", { p_tg: id, p_ad: ad }); return r;
     }
-    if (k === "addo" && sid && ["on", "off", "del"].includes(b.what)) { const r = await AD.rpc("do", { p_tg: id, p_ad: sid, p_act: b.what }); return r === "limit" ? "max" : r; }
+    if (k === "addo" && sid && ["on", "off", "del"].includes(b.what)) { const r = await AD.rpc("do", { p_tg: id, p_ad: sid, p_act: b.what }); return r; }
     return "closed";
   }
   // Фото зберігає сам Telegram: надсилаємо його людині в чат, беремо номер файлу й одразу прибираємо

@@ -37,22 +37,25 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
   const menu0 = (u: Any) => [btn(t(u).menu0, "home")];
   const money = (n: Any) => String(+n).replace(".", ",");
 
-  async function main(u: Any, head = "") {
+  async function main(u: Any, head = "", at = 0) {
     const x = a(u), me = await own(u), o = me.access, h = head && head + "\n\n";
     await save(u, { step: "" });
     if (!o && me.open) return order(u, me.open, head);
-    if (!o && !me.ads.length) return u.adv.on ? ask(u, h + x.intro(money(u.adv.price)), [[btn(x.order, "p:order")], menu0(u)]) : ask(u, h + t(u).old, [menu0(u)]);
-    const list = me.ads.map((v: Any, i: number) => `<b>${i + 1}. ${esc(cut(v.title || x.noname, 60))}</b>${v.city ? `, ${esc(v.city)}` : ""}\n${x.st[v.status]}${v.leads ? `  •  ${x.leads}: ${v.leads}` : ""}`).join("\n\n");
+    if (!o && !me.ads.length) return u.adv.on ? ask(u, h + x.intro(money(u.adv.price), u.adv.days), [[btn(x.order, "p:order")], menu0(u)]) : ask(u, h + t(u).old, [menu0(u)]);
+    // Оголошень може бути скільки завгодно, тож гортаємо по 10
+    const P = 10, last = Math.max(0, Math.ceil(me.ads.length / P) - 1), p = Math.min(Math.max(0, at || 0), last), from = p * P, part = me.ads.slice(from, from + P);
+    const turn = last ? [[btn("⬅️", "p:home:" + (p ? p - 1 : last)), btn(`${p + 1} / ${last + 1}`, "p:home:" + p), btn("➡️", "p:home:" + (p < last ? p + 1 : 0))]] : [];
+    const list = part.map((v: Any, i: number) => `<b>${from + i + 1}. ${esc(cut(v.title || x.noname, 60))}</b>${v.city ? `, ${esc(v.city)}` : ""}\n${x.st[v.status]}${v.leads ? `  •  ${x.leads}: ${v.leads}` : ""}`).join("\n\n");
     const near = o?.until && Date.parse(o.until) - Date.now() < 10 * 864e5;
     return ask(u, `${h}<b>${x.title}</b>\n${!o ? x.over : o.until ? x.until(day(o.until)) : x.notyet}\n\n${list || x.none}`,
-      [...pairs(me.ads.map((v: Any, i: number) => btn(`${i + 1}. ${cut(v.title || x.noname, 22)}`, "p:ad:" + v.id))), ...(o ? [[btn(x.add, "p:new")]] : []), ...(me.open ? [[btn(x.resume, "p:pay")]] : u.adv.on && (!o || near) ? [[btn(x.renew, "p:order")]] : []), menu0(u)]);
+      [...pairs(part.map((v: Any, i: number) => btn(`${from + i + 1}. ${cut(v.title || x.noname, 22)}`, "p:ad:" + v.id))), ...turn, ...(o ? [[btn(x.add, "p:new")]] : []), ...(me.open ? [[btn(x.resume, "p:pay")]] : u.adv.on && (!o || near) ? [[btn(x.renew, "p:order")]] : []), menu0(u)]);
   }
   async function order(u: Any, o: Any, head = "") {
     const x = a(u), h = head && head + "\n\n", no = String(o.no), e = esc(mask(o.email)), back = [menu0(u)];
     if (o.status === "claimed") return ask(u, h + x.wait(no, e), back);
     if (o.status === "paid") { await save(u, { step: "ad:code" }); return ask(u, h + x.code(e), [[btn(x.remail, "p:mail")], ...back]); }
     if (!u.adv.on) return ask(u, h + t(u).soon, [[btn(x.cancel, "p:cancel")], ...back]);
-    return ask(u, h + x.pay(money(o.price), esc(u.adv.blik), esc(u.adv.payee || ""), no) + e + ".", [[btn(x.paid, "p:paid")], [btn(x.edit, "p:order"), btn(x.cancel, "p:cancel")], ...back]);
+    return ask(u, h + x.pay(money(o.price), esc(u.adv.blik), esc(u.adv.payee || ""), no, o.days) + e + ".", [[btn(x.paid, "p:paid")], [btn(x.edit, "p:order"), btn(x.cancel, "p:cancel")], ...back]);
   }
   const field = (u: Any, id: string, f: string, one: boolean) => save(u, { step: "ad:" + f, data: { ...u.data, ad: id, one } });
   async function question(u: Any, f: string) {
@@ -82,7 +85,7 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
 
   async function act(u: Any, s: string): Promise<unknown> {
     const x = a(u), [, k, p, v] = s.split(":"), id = p, uuid = /^[0-9a-f-]{36}$/.test(p || "");
-    if (k === "home") return main(u);
+    if (k === "home") return main(u, "", +p);
     if (k === "pay") { const o = (await own(u)).open; return o ? order(u, o) : main(u); }
     if (k === "order") {
       if (!u.adv.on) return main(u);
@@ -100,7 +103,7 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
     if (k === "paid") { await rpc("paid", { p_tg: u.tg_id }); return act(u, "p:pay"); }
     if (k === "cancel") { await rpc("cancel", { p_tg: u.tg_id }); return main(u, x.cancelled); }
     if (k === "mail") { await save(u, { step: "ad:mail" }); return ask(u, x.email, [[btn(t(u).back, "p:pay")]]); }
-    if (k === "new") { const n = await rpc("new", { p_tg: u.tg_id }); if (!n) return main(u, (await own(u)).access ? x.many : x.noaccess); await field(u, n, "title", false); return question(u, "title"); }
+    if (k === "new") { const n = await rpc("new", { p_tg: u.tg_id }); if (!n) return main(u, x.noaccess); await field(u, n, "title", false); return question(u, "title"); }
     if (k === "s" && u.step === "ad:" + p) {
       const P: Record<string, Any> = { rate_type: /^(netto|brutto)$/.test(v) && { rate_type: v }, contract: DEALS.some(([d]) => d === v) && { contract: v }, housing: { housing: v === "yes" }, housing_details: { housing_details: null }, couples: { couples: v === "skip" ? null : v === "yes" ? "yes" : "no" }, look: x.looks[v] && { look: v } };
       return P[p] ? put(u, p, P[p]) : main(u);
@@ -111,13 +114,13 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
     if (k === "edit") { const y = (await own(u)).ads.find((z: Any) => z.id === id); return y ? ask(u, y.status === "live" || y.status === "off" ? x.recheck : x.change, [...pairs(Object.entries(x.f).map(([f, n]) => btn(n as string, `p:f:${f}:${id}`))), [btn(t(u).back, "p:ad:" + id)]]) : main(u); }
     if (k === "del") return ask(u, x.delq, [[btn(x.dely, "p:dely:" + id)], [btn(t(u).cancel, "p:ad:" + id)]]);
     if (k === "dely") { await rpc("do", { p_tg: u.tg_id, p_ad: id, p_act: "del" }); return main(u); }
-    const say1 = (r: string) => ({ limit: x.max, noaccess: x.noaccess, empty: x.empty } as Record<string, string>)[r] || "";
+    const say1 = (r: string) => ({ noaccess: x.noaccess, empty: x.empty } as Record<string, string>)[r] || "";
     if (k === "send") { const r = await rpc("send", { p_tg: u.tg_id, p_ad: id }); return r === "ok" ? main(u, x.inreview) : r === "empty" ? view(u, id, x.empty) : main(u, say1(r)); }
     if (k === "off" || k === "on") return main(u, say1(await rpc("do", { p_tg: u.tg_id, p_ad: id, p_act: k })));
     return main(u);
   }
   function rules(u: Any) {
-    const x = a(u), o = u.data.o; return ask(u, x.rules(esc(o.name + (o.firm ? ", " + o.firm : "")), esc(o.email), money(u.adv.price)), [[btn(x.agree, "p:ok")], [btn(x.edit, "p:order")], [btn(t(u).back, "p:home")]]);
+    const x = a(u), o = u.data.o; return ask(u, x.rules(esc(o.name + (o.firm ? ", " + o.firm : "")), esc(o.email), money(u.adv.price), u.adv.days), [[btn(x.agree, "p:ok")], [btn(x.edit, "p:order")], [btn(t(u).back, "p:home")]]);
   }
   const code = async (u: Any, text: string) => { const c = norm(text); return c.length !== 10 ? "bad" : await rpc("code", { p_tg: u.tg_id, p_hash: await sha("ad:" + c) }); };
   async function enter(u: Any, text: string) {
