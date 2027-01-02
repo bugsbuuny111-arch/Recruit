@@ -2,6 +2,7 @@
 export type Lang = "uk" | "pl" | "ru" | "en";
 export const LANGS: [Lang, string][] = [["uk", "🇺🇦 Українська"], ["pl", "🇵🇱 Polski"], ["ru", "Русский"], ["en", "🇬🇧 English"]];
 const uk = {
+  partner: "Оголошення рекрутера",
   find: "🔎 Шукаю вакансію", mine: "📋 Мої відгуки", lang: "🌐 Мова", back: "⬅️ Назад", apply: "✅ Відгукнутися", more: "📖 Детальніше", less: "🔼 Згорнути", again: "🔎 Новий пошук", change: "⚙️ Змінити умови",
   hello: "Вітаємо! 👋\nТут можна знайти роботу в Польщі й відгукнутися за хвилину.", soon: "Бот скоро запрацює. Зазирніть пізніше 🙂", none: "Зараз немає відкритих вакансій. Зазирніть трохи пізніше 🙂",
   city: "У якому місті шукаєте роботу? Виберіть зі списку або напишіть назву.", cities: "🌍 Усі міста", nocity: (c: string) => `У місті «${c}» зараз немає вакансій. Напишіть інше місто або подивіться всі.`,
@@ -22,6 +23,7 @@ const uk = {
 };
 type Text = typeof uk;
 const pl: Text = {
+  partner: "Ogłoszenie rekrutera",
   find: "🔎 Szukam pracy", mine: "📋 Moje zgłoszenia", lang: "🌐 Język", back: "⬅️ Wstecz", apply: "✅ Zgłaszam się", more: "📖 Szczegóły", less: "🔼 Zwiń", again: "🔎 Nowe wyszukiwanie", change: "⚙️ Zmień kryteria",
   hello: "Dzień dobry! 👋\nTutaj znajdziesz pracę w Polsce i zgłosisz się w minutę.", soon: "Bot wkrótce zacznie działać. Zajrzyj później 🙂", none: "Teraz nie ma otwartych ofert. Zajrzyj trochę później 🙂",
   city: "W jakim mieście szukasz pracy? Wybierz z listy albo wpisz nazwę.", cities: "🌍 Wszystkie miasta", nocity: (c) => `W mieście „${c}” nie ma teraz ofert. Wpisz inne miasto albo zobacz wszystkie.`,
@@ -41,6 +43,7 @@ const pl: Text = {
   cmd: ["Szukam pracy", "Powiadomienia o pracy", "Moje zgłoszenia", "Kontakt z rekruterem", "Język", "Usuń moje dane"],
 };
 const ru: Text = {
+  partner: "Объявление рекрутера",
   find: "🔎 Ищу вакансию", mine: "📋 Мои отклики", lang: "🌐 Язык", back: "⬅️ Назад", apply: "✅ Откликнуться", more: "📖 Подробнее", less: "🔼 Свернуть", again: "🔎 Новый поиск", change: "⚙️ Изменить условия",
   hello: "Здравствуйте! 👋\nЗдесь можно найти работу в Польше и откликнуться за минуту.", soon: "Бот скоро заработает. Загляните позже 🙂", none: "Сейчас нет открытых вакансий. Загляните чуть позже 🙂",
   city: "В каком городе ищете работу? Выберите из списка или напишите название.", cities: "🌍 Все города", nocity: (c) => `В городе «${c}» сейчас нет вакансий. Напишите другой город или посмотрите все.`,
@@ -60,6 +63,7 @@ const ru: Text = {
   cmd: ["Ищу вакансию", "Уведомления о работе", "Мои отклики", "Связаться с рекрутером", "Язык", "Удалить мои данные"],
 };
 const en: Text = {
+  partner: "Recruiter’s ad",
   find: "🔎 Find a job", mine: "📋 My applications", lang: "🌐 Language", back: "⬅️ Back", apply: "✅ Apply", more: "📖 Details", less: "🔼 Collapse", again: "🔎 New search", change: "⚙️ Change filters",
   hello: "Hello! 👋\nFind a job in Poland here and apply in a minute.", soon: "The bot will be ready soon. Please come back later 🙂", none: "There are no open jobs right now. Please check again later 🙂",
   city: "Which city are you looking in? Choose from the list or type a name.", cities: "🌍 All cities", nocity: (c) => `There are no jobs in “${c}” right now. Type another city or see them all.`,

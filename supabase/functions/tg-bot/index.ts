@@ -2,6 +2,7 @@
 // Токен лежить у секреті TELEGRAM_BOT_TOKEN. POST приймаємо лише з підписом, який знає тільки Telegram.
 // Стать і вік навмисно не питаємо: відбір за ними в Польщі — дискримінація. Лише підтвердження «мені є 18».
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { a, ads } from "./ads.ts";
 import { draw, look } from "./card.ts";
 import { key, KM, list, name as cityName, near } from "./city.ts";
 import { LANGS, langOf, TX } from "./text.ts";
@@ -27,7 +28,7 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&a
 const btn = (text: string, data: string) => ({ text, callback_data: data });
 const say = (id: number, text: string, rows?: Any[][], extra: Any = {}) => tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(rows ? { reply_markup: { inline_keyboard: rows } } : {}), ...extra });
 const t = (u: Any) => TX[langOf(u)];
-const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).contact, "contact")], [btn(t(u).mine, "mine"), btn(t(u).lang, "lang")]];
+const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).contact, "contact")], [btn(t(u).mine, "mine"), btn(t(u).lang, "lang")], ...(u.adv?.on || u.adv?.mine ? [[btn(a(u).menu, "p:home")]] : [])];
 const rate = (v: Any, h: string) => v.rate_min == null && v.rate_max == null ? "" : `${[v.rate_min, v.rate_max].filter((x) => x != null).map((x) => String(+x).replace(".", ",")).join("–")} zł/${h} ${v.rate_type}`;
 const cut = (s: string, n: number) => s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
 const DEAL: Record<string, string> = { zlecenie: "umowa zlecenie", o_prace: "umowa o pracę", tymczasowa: "praca tymczasowa", b2b: "B2B" };
@@ -40,7 +41,7 @@ const points = (s: string) => String(s).split(/\n+|(?<=[\p{L}\d)°%]{3}[.!?])\s+
 const card = (v: Any, x: Any, n = 0, open = false) => {
   const no = [!v.schedule && x.sched, !DEAL[v.contract] && x.contract].filter(Boolean).join(", ").toLowerCase();
   const facts = [`<b>${esc(v.title)}</b>\n`, `📍 ${esc(v.city)}${far(n)}`, rate(v, x.hour) && `💰 ${esc(rate(v, x.hour))}`, `🏠 ${house(v, x)}`, v.schedule && `🕒 ${esc(open ? v.schedule : cut(v.schedule, 120))}`,
-    DEAL[v.contract] && `📄 ${DEAL[v.contract]}`, v.couples === "yes" && x.pairs, no && `❔ ${no[0].toUpperCase() + no.slice(1)}: ${x.ask}`].filter(Boolean).join("\n");
+    DEAL[v.contract] && `📄 ${DEAL[v.contract]}`, v.couples === "yes" && x.pairs, no && `❔ ${no[0].toUpperCase() + no.slice(1)}: ${x.ask}`, v.by_name && `🤝 ${x.partner}: ${esc(v.by_name)}`].filter(Boolean).join("\n");
   return !open ? facts : [facts, v.conditions && `<b>${x.terms}</b>\n${points(v.conditions)}`, v.details ? `<b>${x.about}</b>\n${points(v.details)}` : x.nodetails].filter(Boolean).join("\n\n");
 };
 // Тип роботи беремо з назви: перше, що підійшло
@@ -61,8 +62,8 @@ async function toggle(u: Any, msg: Any, v: Any, open: boolean) {
   try { await tg(photo ? "editMessageCaption" : "editMessageText", photo ? { ...o, caption: text } : { ...o, text, link_preview_options: { is_disabled: true } }); }
   catch (e) { if (!/not modified/.test((e as Error).message)) await apart(); } // старе повідомлення вже не змінити
 }
-async function sendCard(u: Any, v: Any, all: Any[], head = "", more: Any[][] = [], n = 0): Promise<Any> {
-  const x = t(u), id = u.tg_id, note = pairNote(v, u), rows = [...cardRows(v, x, false), ...(head ? [[btn(x.alerts, "subs")]] : more)], h = head && head + "\n\n";
+async function sendCard(u: Any, v: Any, all: Any[], head = "", more: Any[][] = [], n = 0, own?: Any[][]): Promise<Any> {
+  const x = t(u), id = u.tg_id, note = own ? "" : pairNote(v, u), rows = own || [...cardRows(v, x, false), ...(head ? [[btn(x.alerts, "subs")]] : more)], h = head && head + "\n\n";
   try {
     const send = (photo: string) => tg("sendPhoto", { chat_id: id, photo, caption: h + card(v, x, n) + note, parse_mode: "HTML", reply_markup: { inline_keyboard: rows } });
     // Уже надіслану картинку Telegram пам’ятає за file_id, тож удруге не вантажимо
@@ -71,6 +72,9 @@ async function sendCard(u: Any, v: Any, all: Any[], head = "", more: Any[][] = [
       const fresh = async () => { const m = await send(url), f = m.photo?.at(-1)?.file_id; if (f) must(await sb.rpc("bot_card", { p_key: k, p_file: f })); return m; };
       return have ? await send(have).catch(fresh) : await fresh();
     };
+    if (v.ad) all = [v]; // картинка партнера не залежить від решти вакансій
+    if (v.look === "text") return await say(id, h + card(v, x, n, !!own) + note, rows);
+    if (v.look === "own" && v.photo) return await send(v.photo);
     if (v.image_url) try { return await via(await sha(["img", TOKEN, v.image_url].join("|")), v.image_url); }
     catch (e) { const m = (e as Error).message || ""; if (!/: 400 /.test(m)) throw e; console.error("image", m); } // посилання не відкрилося — малюємо самі
     const { art, bg } = look(v, all), k = await sign(v, art, bg);
@@ -79,13 +83,24 @@ async function sendCard(u: Any, v: Any, all: Any[], head = "", more: Any[][] = [
 }
 // Малюємо лише за адресою, яку склав сам бот: k залежить від токена
 async function picture(id: string, k: string) {
-  const all = await vacancies(), v = all.find((x) => x.id === id); if (!v) return json({ error: "Немає" }, 404);
+  let all = await vacancies(), v = all.find((x) => x.id === id);
+  if (!v || v.ad) { v = must(await sb.rpc("bot_ad_pic", { p_ad: id })); if (!v?.title) return json({ error: "Немає" }, 404); all = [v]; } // оголошення партнера можна малювати ще до публікації
   const { art, bg } = look(v, all);
   if (k !== await sign(v, art, bg)) return json({ error: "Немає доступу" }, 401);
   return new Response(await draw(v, art, bg) as Any, { headers: { "Content-Type": "image/png" } });
 }
 
-const vacancies = async (): Promise<Any[]> => must(await sb.rpc("bot_vacancies"));
+// Картинка оголошення партнера для перевірки в застосунку: ключ знає лише команда
+async function preview(id: string, k: string) {
+  if (!/^[0-9a-f-]{36}$/.test(id) || !/^[0-9a-f-]{36}$/.test(k)) return json({ error: "Немає" }, 404);
+  const v = must(await sb.rpc("bot_ad_pic", { p_ad: id, p_key: k })), head = { ...CORS, "Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff" }; if (!v) return json({ error: "Немає" }, 404);
+  if (v.look === "ours") { const { art, bg } = look(v, [v]); return new Response(await draw(v, art, bg) as Any, { headers: { ...head, "Content-Type": "image/png" } }); }
+  if (v.look !== "own" || !v.photo) return json({ error: "Немає" }, 404);
+  const f = await tg("getFile", { file_id: v.photo }), r = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${f.file_path}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return json({ error: "Немає" }, 404);
+  return new Response(r.body, { headers: { ...head, "Content-Type": "image/jpeg" } });
+}
+
+const vacancies = async (): Promise<Any[]> => must(await sb.rpc("bot_jobs")); // свої й партнерські
 // data.scr — номер живого екрана. Умови пошуку змінюються, а він лишається
 const save = async (u: Any, o: Any) => { if (o.data && !("scr" in o.data) && u.data?.scr) o = { ...o, data: { ...o.data, scr: u.data.scr } }; Object.assign(u, o); must(await sb.from("bot_users").update(o).eq("tg_id", u.tg_id)); };
 // Шукаємо разом з околицями: Варшава = і Żabia Wola за 31 км
@@ -221,7 +236,7 @@ async function hear(u: Any, msg: Any): Promise<unknown> {
   return r === "ask" ? say(u.tg_id, x.onlytext) : r === "limit" ? say(u.tg_id, x.slow) : r === "first" ? say(u.tg_id, x.passed) : true;
 }
 const found = (u: Any, all: Any[]) => { const d = u.data; return all.filter((v) => inCity(v, d) && fits(v, ofData(d)))
-  .sort((a, b) => (d.who === "pair" ? +(b.couples === "yes") - +(a.couples === "yes") : 0) || km(a, d) - km(b, d)); };
+  .sort((a, b) => (d.who === "pair" ? +(b.couples === "yes") - +(a.couples === "yes") : 0) || km(a, d) - km(b, d) || +!!a.ad - +!!b.ad); }; // на однаковій відстані свої вище
 const PER = 6;
 async function results(u: Any, at = 0) {
   const x = t(u), d = u.data, l = found(u, await vacancies()), head = `📍 <b>${label(ofData(d), x)}</b>\n`;
@@ -242,25 +257,40 @@ async function openCard(u: Any, id: string) {
 // Веде до відгуку: згода → ім’я → телефон → готово
 async function apply(u: Any, cfg: Any): Promise<unknown> {
   const x = t(u), id = u.data.want; if (!id) return askCity(u);
+  if (u.data.wad) return applyAd(u, id);
   if (!u.consent_at) {
     await save(u, { step: "consent" });
     return say(u.tg_id, x.consent(esc(cfg.admin_name), esc(cfg.admin_contact)), [[btn(x.agree, "yes")], [btn(x.refuse, "no")]]);
   }
+  if (!u.name && u.ad_name) await save(u, { name: u.ad_name, phone: u.phone || u.ad_phone }); // уже називалися, коли відгукувалися партнеру
   if (!u.name) { await save(u, { step: "name" }); return say(u.tg_id, x.name); }
   if (!u.phone) {
     await save(u, { step: "phone" });
-    return say(u.tg_id, x.phone, undefined, { reply_markup: { keyboard: [[{ text: x.send, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
+    return say(u.tg_id, x.phone, undefined, phoneKeys(x));
   }
-  const r = must(await sb.rpc("bot_apply", { p_tg: u.tg_id, p_vacancy: id }));
-  const { want: _w, on, ...data } = u.data, done = r === "ok" || r === "dup";
+  return applied(u, must(await sb.rpc("bot_apply", { p_tg: u.tg_id, p_vacancy: id })), x.ok);
+}
+const phoneKeys = (x: Any) => ({ reply_markup: { keyboard: [[{ text: x.send, request_contact: true }]], resize_keyboard: true, one_time_keyboard: true } });
+// Відгук на оголошення партнера: згода саме йому, дані в нашу базу кандидатів не потрапляють
+async function applyAd(u: Any, id: string): Promise<unknown> {
+  const x = t(u), v = (await vacancies()).find((y) => y.id === id && y.ad); if (!v) return applied(u, "closed", "");
+  if (u.data.adok !== id) { await save(u, { step: "consent" }); return say(u.tg_id, a(u).consent(esc(v.by_name), esc(v.by_mail)), [[btn(x.agree, "yes")], [btn(x.refuse, "no")]]); }
+  if (!u.ad_name && !u.name) { await save(u, { step: "name" }); return say(u.tg_id, x.name); }
+  if (!u.ad_phone && !u.phone) { await save(u, { step: "phone" }); return say(u.tg_id, x.phone, undefined, phoneKeys(x)); }
+  const r = await AD.rpc("apply", { p_tg: u.tg_id, p_ad: id });
+  await applied(u, r, a(u).applied); if (r === "ok") await AD.flush();
+}
+async function applied(u: Any, r: string, thanks: string) {
+  const x = t(u), { want: _w, wad: _a, adok: _k, on, ...data } = u.data, done = r === "ok" || r === "dup";
   // Картка, на яку відгукнулися, лишається в чаті з позначкою
   if (done && on) { await tg("editMessageReplyMarkup", { chat_id: u.tg_id, message_id: on, reply_markup: { inline_keyboard: [[btn(x.sent, "mine")]] } }).catch(() => {}); if (data.scr === on) data.scr = null; }
   await save(u, { step: "", data });
-  const text: Record<string, string> = { ok: x.ok, dup: x.dup, closed: x.closed, limit: x.limit };
+  const text: Record<string, string> = { ok: thanks, dup: x.dup, closed: x.closed, limit: x.limit };
   if (r === "ok") await say(u.tg_id, text.ok, undefined, { reply_markup: { remove_keyboard: true } }); else await say(u.tg_id, text[r] || x.fail);
   u.msg = null; return ask(u, x.what, [[btn(x.list, "res")], [btn(x.mine, "mine")], [btn(x.menu0, "home")]]);
 }
 
+const AD = ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut });
 async function handle(up: Any) {
   const q = up.callback_query, msg = up.message || q?.message, from = q?.from || msg?.from;
   if (!from || from.is_bot || msg?.chat?.type !== "private") return;
@@ -271,19 +301,21 @@ async function handle(up: Any) {
   await save(u, { last_update: up.update_id, username });
   Object.assign(u, { msg: q?.message, code: String(from.language_code || "").slice(0, 2) }); // лише в пам’яті, у базу не пишемо
   if (q) await tg("answerCallbackQuery", { callback_query_id: q.id }).catch(() => {});
-  const id = from.id, cfg = must(await sb.from("bot_config").select("admin_name,admin_contact,enabled").maybeSingle());
+  const id = from.id, [cfg, adv] = await Promise.all([sb.from("bot_config").select("admin_name,admin_contact,enabled").maybeSingle().then(must), AD.rpc("info", { p_tg: from.id })]); u.adv = adv;
   const text = String(msg.text || "").trim(), cmd = q ? "" : text.split(/[\s@]/)[0].toLowerCase(), act = q ? String(q.data || "") : "";
 
   const x = t(u);
 
   // Видалення даних працює завжди, навіть коли бота вимкнено
-  if (cmd === "/delete") return say(id, x.del, [[btn(x.delyes, "del")], [btn(x.cancel, "home")]]);
-  if (act === "del") { const had = must(await sb.rpc("bot_forget", { p_tg: id })); return say(id, had ? x.gone : x.gone0, undefined, { reply_markup: { remove_keyboard: true } }); }
+  if (cmd === "/delete") return say(id, x.del + (adv.mine ? a(u).delmine : ""), [[btn(x.delyes, "del")], [btn(x.cancel, "home")]]);
+  if (act === "del") { const lead = await AD.rpc("forget", { p_tg: id }), had = must(await sb.rpc("bot_forget", { p_tg: id })); if (lead) await AD.flush(); return say(id, had ? x.gone : x.gone0, undefined, { reply_markup: { remove_keyboard: true } }); }
   if (!cfg?.enabled) return say(id, x.soon);
 
   if (cmd === "/lang" || act === "lang" || (cmd === "/start" && !u.lang)) { await save(u, { step: "" }); return askLang(u); }
   if (/^l:(uk|pl|ru|en)$/.test(act)) { await save(u, { lang: act.slice(2), step: "" }); return ask(u, t(u).hello, home(u)); }
   if (cmd === "/start" || act === "home") { await save(u, { step: "" }); return ask(u, x.hello, home(u)); }
+  if (cmd === "/ads") return AD.main(u);
+  if (act.startsWith("p:")) return AD.act(u, act);
   if (cmd === "/jobs" || act === "find") { u.data = { ...u.data, sub: false }; return askCity(u); }
   if (cmd === "/alerts" || act === "subs") { await save(u, { step: "", data: { ...u.data, sub: false } }); return subs(u); }
   if (cmd === "/contact" || act === "contact") { await save(u, { step: "" }); return contacts(u); }
@@ -314,10 +346,15 @@ async function handle(up: Any) {
   if (act === "b:house") return askHouse(u);
   if (act === "b:when") return askWhen(u);
   if (/^m:\d{1,4}$/.test(act)) return results(u, +act.slice(2));
-  if (/^a:[0-9a-f-]{36}$/.test(act)) { await save(u, { data: { ...u.data, want: act.slice(2), on: msg?.message_id || null } }); return apply(u, cfg); }
+  if (/^a:[0-9a-f-]{36}$/.test(act)) { const wad = (await vacancies()).some((y) => y.ad && y.id === act.slice(2)); await save(u, { data: { ...u.data, want: act.slice(2), wad, on: msg?.message_id || null } }); return apply(u, cfg); }
   if (/^[du]:[0-9a-f-]{36}$/.test(act)) {
     const v = (await vacancies()).find((x) => x.id === act.slice(2)); if (!v) return ask(u, x.closed, home(u));
     return toggle(u, msg, v, act[0] === "d");
+  }
+  if (act === "yes" && u.step === "consent" && u.data.wad) {
+    const v = (await vacancies()).find((y) => y.id === u.data.want && y.ad);
+    if (v && msg?.message_id) await tg("editMessageText", { chat_id: id, message_id: msg.message_id, text: `${a(u).consent(esc(v.by_name), esc(v.by_mail))}\n\n<b>${x.agreed}</b>`, parse_mode: "HTML" }).catch(() => {});
+    await save(u, { data: { ...u.data, adok: u.data.want } }); return apply(u, cfg);
   }
   if (act === "yes" && u.step === "consent") {
     if (msg?.message_id) await tg("editMessageText", { chat_id: id, message_id: msg.message_id, text: `${x.consent(esc(cfg.admin_name), esc(cfg.admin_contact))}\n\n<b>${x.agreed}</b>`, parse_mode: "HTML" }).catch(() => {});
@@ -327,6 +364,7 @@ async function handle(up: Any) {
 
   // Відповідь саме на повідомлення рекрутера важливіша за будь-яке питання бота
   if (String(msg.reply_to_message?.text || "").startsWith(MARK) && await hear(u, msg)) return;
+  if (u.step.startsWith("ad:") && !text.startsWith("/")) return AD.text(u, msg);
   if (u.step === "city" && text) {
     const l = await vacancies(), c = cities(l), typed = text.replace(/\s+/g, " "), name = cityName(typed), k = key(name), real = /^\p{L}[\p{L} .'’()-]{1,39}$/u.test(typed);
     const hit = c.find((y) => y.k === k) || (real && l.some((v) => near(v.city, name) != null) ? { k, name } : undefined) || (k.length > 2 ? c.find((y) => y.k.startsWith(k)) : undefined);
@@ -336,14 +374,14 @@ async function handle(up: Any) {
   }
   if (u.step === "name" && text) {
     const name = text.replace(/\s+/g, " "); if (name.length < 2 || name.length > 80 || !/\p{L}{2}/u.test(name) || /[\d<>@/]/.test(name)) return say(id, x.badname);
-    await save(u, { name }); return apply(u, cfg);
+    await save(u, u.data.wad ? { ad_name: name } : { name }); return apply(u, cfg);
   }
   if (u.step === "phone") {
     // Чужий контакт не приймаємо: номер має належати тому, хто пише
     if (msg.contact && msg.contact.user_id !== id) return say(id, x.alien);
     const raw = String(msg.contact?.phone_number || text), n = raw.replace(/\D/g, "").replace(/^00/, "");
     if (n.length < 9 || n.length > 15 || /\p{L}/u.test(raw)) return say(id, x.badphone);
-    await save(u, { phone: "+" + (n.length === 9 ? "48" + n : n) }); return apply(u, cfg);
+    const phone = "+" + (n.length === 9 ? "48" + n : n); await save(u, u.data.wad ? { ad_phone: phone } : { phone }); return apply(u, cfg);
   }
   if (!text.startsWith("/") && await hear(u, msg)) return;
   return ask(u, x.menu, home(u));
@@ -364,9 +402,10 @@ Deno.serve(async (req) => {
   if (!TOKEN) return json({ ok: false, reason: "token" }, req.method === "GET" ? 200 : 401);
   const p = new URL(req.url).searchParams;
   if (req.method === "GET" && p.has("card")) { try { return await picture(p.get("card")!, p.get("k") || ""); } catch (e) { console.error("card", (e as Error).message); return json({ error: "Помилка" }, 500); } }
+  if (req.method === "GET" && p.has("ad")) { try { return await preview(p.get("ad")!, p.get("k") || ""); } catch (e) { console.error("preview", (e as Error).message); return json({ error: "Помилка" }, 500); } }
   if (req.method === "GET") { try { return json({ ok: true, username: await connect() }); } catch (e) { console.error((e as Error).message); return json({ ok: false, reason: "telegram" }); } }
   if (req.method === "POST" && (p.has("run") || p.has("send"))) { // відповідаємо одразу, розсилка йде далі
-    const job = (p.has("send") ? send() : run()).catch((e) => console.error("run", (e as Error).message || e)), rt = (globalThis as Any).EdgeRuntime;
+    const job = (p.has("send") ? Promise.allSettled([send(), AD.flush()]).then((l) => { for (const r of l) if (r.status === "rejected") console.error("send", r.reason?.message || r.reason); }) : run()).catch((e) => console.error("run", (e as Error).message || e)), rt = (globalThis as Any).EdgeRuntime;
     if (rt?.waitUntil) rt.waitUntil(job); else await job;
     return json({ ok: true });
   }

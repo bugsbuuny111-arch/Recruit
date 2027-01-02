@@ -193,7 +193,7 @@ const FORMS = {
   agencies:{ nw:'Нова агенція', f:() => [['name','Назва','text',1],[['commission_amount','Комісія, zł','num'],['commission_amount_max','До, zł (якщо вилка)','num']],['commission_type','Тип суми','seg',1,[['netto','netto'],['gross','gross']]],['payout_condition','Умова виплати','sel',0,Object.entries(COND)],['payout_day','День виплати (число місяця)','day'],['invoice_required','Фактура потрібна','tog'],['is_active','Активний партнер','tog'],['contact_name','Контакт: ім’я','text'],['contact_link','Telegram або Viber: посилання, @нік чи номер','text'],['phone','Телефон','tel'],['email','Email','email'],['notes','Нотатки','area']] }
 };
 const TABLES = Object.keys(FORMS);
-const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, people:[], subs:[], chat:null, botWait:false, fb:null, ch:{} };
+const S = { sb:null, user:null, demo:false, loading:true, err:'', tab:'home', sub:'pay', goal:0, authMode:'login', authMsg:'', authMail:'', recover:false, busy:false, q:{}, city:{}, sort:{}, fil:{}, d:Object.fromEntries(TABLES.map(t => [t, []])), keys:[], team:[], push:null, apps:[], bot:null, people:[], subs:[], chat:null, botWait:false, fb:null, ch:{}, ads:{ c:null, o:[], l:[] } };
 
 // Чистий вигляд при кожному вході, виході чи переході з прикладів: чужий пошук і фільтри не переносяться
 const resetView = () => { S.q = {}; S.city = {}; S.sort = {}; S.fil = Object.fromEntries(TABLES.map(t => [t, ''])); S.tab = 'home'; S.sub = 'pay'; S.pub = 'posts'; S.more = false; S.lead = ''; S.src = ''; S.grp = 'stage'; S.fold = {}; };
@@ -305,6 +305,8 @@ function demoData(){
   S.apps = [{ id:'z1', candidate_id:'c7', vacancy_id:'v2', created_at:new Date(Date.now() - 2 * 36e5).toISOString() }, { id:'z2', candidate_id:'c7', vacancy_id:'v1' }];
   S.team = [{ user_id:'me', display_name:'Я' }, { user_id:'u2', display_name:'Партнерка' }];
   S.bot = { ok:true, c:{ enabled:true } };
+  S.ads = { c:{ price:50, blik:'+48 500 000 000', payee:'Приклад', enabled:true, mail_state:'ok', mail_at:ago(20) }, o:[{ id:'o2', no:2, name:'Рекрутер Другий', email:'drugyi@example.com', price:50, status:'claimed', created_at:ago(2) }, { id:'o1', no:1, name:'Рекрутерка Перша', firm:'Приклад HR', email:'persha@example.com', price:50, status:'active', created_at:ago(90), paid_at:ago(89), mailed_at:ago(89), started_at:ago(80), until:ago(80 - 720) }],
+    l:[{ id:'a1', order_id:'o1', status:'review', title:'Пакувальник на склад', city:'Познань', rate_min:27, rate_max:30, rate_type:'netto', schedule:'06:00–14:00, пн–пт', contract:'zlecenie', housing:true, housing_details:'600 zł/міс', details:'Пакування товарів, легка робота. Виплати до 10 числа.', look:'ours', leads:0, rev:1 }, { id:'a2', order_id:'o1', status:'live', title:'Оператор лінії', city:'Лодзь', rate_min:29, rate_max:null, rate_type:'netto', schedule:'Дві зміни', contract:'o_prace', housing:false, details:'Робота на виробництві, навчання на місці.', look:'text', leads:3, rev:2 }] };
   S.ch = { mail:{ kind:'mail', contact:'praca@example.com', note:'Перевіряти вранці та ввечері.', updated_at:new Date().toISOString() } };
   S.fb = { name:'Олена Приклад', url:'https://www.facebook.com/', friends:1240, group_count:24, note:'Не більше 5 постів на день.', updated_at:new Date().toISOString() };
   const now = Date.now(), iso = h => new Date(now + h*36e5).toISOString(), day = n => ymd(new Date(now + n*864e5));
@@ -564,6 +566,7 @@ function viewCom(){
 function tasks(){
   const D = S.d, now = ymd(new Date()), out = [], late = d => d < now;
   const add = (icon, title, text, act, o = {}) => { const c = by('candidates', (act.match(/data-id="([^"]+)"/) || [])[1]); out.push({ icon, title, text:text + (c && !myc(c) ? ' • веде ' + nameOf(leadOf(c)) : ''), act, ...o }); };
+  adWait().forEach(x => x.price != null ? add(tile('cash', 'gr'), x.name, `Оплата за оголошення №${x.no}: перевір BLIK`, `data-act="adOrder" data-id="${esc(x.id)}"`, { late:true }) : add(tile('ok', 'pu'), x.title, 'Оголошення рекрутера: перевір і опублікуй', `data-act="adOpen" data-id="${esc(x.id)}"`, { late:true }));
   const waits = c => c.status === 'new' && (c.tags || []).includes(WAIT) && !(c.next_call > now);
   D.candidates.filter(waits).forEach(c => add(ava(c), c.full_name, 'Чекає вас: готовий(-а) говорити', at('call', 'candidates', c.id), { late:true, tel:digits(c.phone) }));
   D.candidates.filter(c => (c.tags || []).includes('Просить видалити дані')).forEach(c => add(ava(c), c.full_name, 'Просить видалити свої дані', at('open', 'candidates', c.id), { late:true }));
@@ -634,7 +637,7 @@ function render(){
     ${S.demo ? `<div class="banner"><span>Це приклади, нічого не зберігається.</span><button class="linkb" data-act="exitDemo">Увійти</button></div>` : ''}
     <div class="top" ${home ? 'style="align-items:center"' : ''}><div><h1>${t[1]}</h1><p>${home ? d[0].toUpperCase() + d.slice(1) : t[3]}</p></div>${home ? fbChip() : `<button class="btn" data-act="add" data-t="${ag ? 'agencies' : talks ? 'conversations' : S.tab}">${PLUS}Додати</button>`}</div>
     <main>${home ? viewHome() : com ? viewCom() : S.tab === 'publications' ? viewPub() : viewList(S.tab)}</main></div>
-    <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}${x[0] === 'home' ? cnt(botNews().length) : ''}<span>${x[1]}</span></button>`).join('')}</nav>`; }
+    <nav class="tabs">${TABS.map(x => `<button class="tab ${x[0] === S.tab ? 'on' : ''}" ${x[0] === S.tab ? 'aria-current="page"' : ''} data-act="go" data-id="${x[0]}">${x[2]}${x[0] === 'home' ? cnt(newsN()) : ''}<span>${x[1]}</span></button>`).join('')}</nav>`; }
   $('#app').innerHTML = h;
 }
 
@@ -676,7 +679,7 @@ const CHAN = {
 const botState = () => S.botWait ? ['Перевіряю…', ''] : !S.bot?.ok ? ['Немає зв’язку', 'bad'] : S.bot.c?.enabled ? ['Працює', 'ok'] : ['Вимкнено', 'warn'];
 function viewChan(){
   const box = (act, id, i, c, n, s, col = '', k = 0) => `<button class="card" data-act="${act}" data-id="${id}">${tile(i, c)}${cnt(k)}<span class="g"><b>${n}</b><small ${col ? `style="color:var(--${col})"` : ''}>${esc(s)}</small></span></button>`, v = S.ch.viber, [st, col] = botState();
-  return `<div class="sec"><h3>Канали</h3></div><div class="chan">${box('botSheet', '', 'send', 'tgc', 'Telegram-бот', st, col, botNews().length)}${box('chan', 'mail', 'mail', 'rd', 'Пошта', S.ch.mail?.contact || 'Додати')}${box('chan', 'viber', 'phone', 'vib', 'Viber', v ? v.members == null ? v.name : plural(v.members, 'учасник', 'учасники', 'учасників') : 'Додати')}</div>`;
+  return `<div class="sec"><h3>Канали</h3></div><div class="chan">${box('botSheet', '', 'send', 'tgc', 'Telegram-бот', st, col, newsN())}${box('chan', 'mail', 'mail', 'rd', 'Пошта', S.ch.mail?.contact || 'Додати')}${box('chan', 'viber', 'phone', 'vib', 'Viber', v ? v.members == null ? v.name : plural(v.members, 'учасник', 'учасники', 'учасників') : 'Додати')}</div>`;
 }
 function chanSheet(k){
   const x = S.ch[k], C = CHAN[k], p = digits(x.contact), u = safeUrl(x.url), B = (href, l, blank) => `<a class="btn full" href="${esc(href)}" ${blank ? 'target="_blank" rel="noopener noreferrer"' : ''}>${l}</a>`;
@@ -708,9 +711,42 @@ const weekApps = () => S.apps.filter(a => new Date(a.created_at) > Date.now() - 
 function botSheet(){
   const b = S.bot, link = b?.username ? 'https://t.me/' + b.username : '', d = demand(), talks = S.people.filter(p => p.last_at);
   sheet('Telegram-бот', `${newsCard()}<div class="card det">${tap('ok', botState()[1] === 'ok' ? 'gr' : 'or', 'Стан', botState()[0], 'data-act="settings"')}${link ? `<a class="dr drb" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${tile('send', 'tgc')}<span>Адреса</span><span>${esc('@' + b.username)}</span>${GO}</a>` : ''}${tap('case', '', 'Вакансій показує', String(S.d.vacancies.filter(v => v.status === 'active' && v.in_bot).length), 'data-act="go" data-id="vacancies" data-f="active"')}${tap('chat', '', 'Листування', String(talks.length), 'data-act="botList" data-id="talks"')}${tap('users', 'gr', 'Відгуків за 7 днів', String(weekApps().length), 'data-act="botList" data-id="week"')}${tap('doc', 'pu', 'Відгуків усього', String(S.apps.length), 'data-act="botList" data-id="apps"')}</div>
+  <div class="card det" style="margin-top:12px">${tap('cash', 'gr', 'Оголошення рекрутерів', adWait().length ? plural(adWait().length, 'чекає', 'чекають', 'чекають') : S.ads.c?.enabled ? 'Увімкнено' : 'Вимкнено', 'data-act="ads"')}</div>
   <div class="card" style="margin-top:12px"><b>Де чекають на роботу</b><p class="small mute" style="margin-top:4px">Натисни місто, щоб побачити людей і написати їм. Про нові вакансії бот пише їм сам приблизно за 10 хвилин (удень, з 9 до 20).</p>${d.length ? d.slice(0, 20).map(x => `<button class="pr" data-act="botCity" data-id="${esc(x.key)}">${tile('pin', 'or')}<span class="g"><b>${esc(anyCity(x.city))}</b></span><span style="flex:none">${plural(x.ids.size, 'людина', 'людини', 'людей')}</span>${GO}</button>`).join('') : '<p class="small" style="margin-top:8px">Поки ніхто не підписався.</p>'}</div>
   <div class="acts">${link ? `<button class="btn ghost a full" data-act="botCopy" data-id="${esc(link)}">Скопіювати посилання на бота</button>` : ''}<button class="btn ghost full" data-act="settings">Налаштування бота</button></div>`, { icon:tile('send', 'tgc', 1), sub:'Дані оновлюються самі' });
 }
+// ───── Платні оголошення інших рекрутерів: оплату й текст підтверджує команда, решту робить бот ─────
+const ADO = { new:['Чекає оплати',''], claimed:['Оплатив?','warn'], paid:['Код надіслано','ac'], active:['Активний','ok'], ended:['Закінчився',''], cancelled:['Скасовано',''] };
+const ADS = { review:['На перевірці','warn'], fix:['Виправляє','pu'], live:['У боті','ok'], off:['Знято',''] };
+const MAILE = { nokey:'Немає пароля пошти: бот ще не вміє слати листи.', auth:'Gmail не прийняв пароль. Потрібен новий пароль застосунку Google.', fail:'Gmail не відповів. Спробуй ще раз.', limit:'Цьому рекрутеру вже надіслано забагато листів.' };
+const adWait = () => [...S.ads.o.filter(o => o.status === 'claimed'), ...S.ads.l.filter(a => a.status === 'review')], newsN = () => botNews().length + adWait().length;
+const loadAds = async () => { if (S.demo) return; const [c, o, l] = await Promise.all([q(S.sb.from('ad_config').select('*').maybeSingle()), q(S.sb.from('ad_orders').select('id,no,username,name,email,firm,price,status,created_at,claimed_at,paid_at,mailed_at,mail_error,started_at,until').order('no', { ascending:false }).limit(200)), q(S.sb.from('ads').select('*').order('updated_at', { ascending:false }).limit(300))]); S.ads = { c, o:o || [], l:l || [] }; };
+const adSt = (m, k) => `<span class="badge ${m[k][1]}">${m[k][0]}</span>`, adDay = d => d ? fD(ymd(new Date(d))) : '';
+const orderRow = o => `<button class="pr" data-act="adOrder" data-id="${esc(o.id)}">${tile('man', o.status === 'claimed' ? 'or' : '')}<span class="g"><b>${esc(o.name)}</b><small>${esc([`№${o.no}`, money(o.price), o.status === 'active' ? o.until ? 'до ' + fDM(ymd(new Date(o.until))) : 'ще не публікував' : ''].filter(Boolean).join(' • '))}</small></span>${o.mail_error && o.status === 'paid' ? '<span class="badge bad">Лист не пішов</span>' : adSt(ADO, o.status)}</button>`;
+const adRow = a => `<button class="pr" data-act="adOpen" data-id="${esc(a.id)}">${tile('case', a.status === 'review' ? 'or' : '')}<span class="g"><b>${esc(a.title)}</b><small>${esc([a.city, 'Відгуків: ' + a.leads].join(' • '))}</small></span>${adSt(ADS, a.status)}</button>`;
+function adSheet(){
+  const { c, o, l } = S.ads, w = adWait(), rest = o.filter(x => !['claimed', 'cancelled'].includes(x.status)), mail = c?.mail_state;
+  sheet('Оголошення рекрутерів', `${w.length ? `<div class="card" style="margin-bottom:12px"><b>Чекає на вас</b>${w.map(x => x.price != null ? orderRow(x) : adRow(x)).join('')}</div>` : ''}
+  ${rest.length ? `<div class="card" style="margin-bottom:12px"><b>Рекрутери</b>${rest.slice(0, 50).map(orderRow).join('')}</div>` : ''}${l.some(a => a.status !== 'review') ? `<div class="card" style="margin-bottom:12px"><b>Оголошення</b>${l.filter(a => a.status !== 'review').slice(0, 50).map(adRow).join('')}</div>` : ''}
+  <div class="card"><b>Ціна й оплата</b><form data-form="adCfg">${field(['price', 'Ціна за 30 днів, zł', 'num', 1], c || {})}${field(['blik', 'Номер телефону для BLIK', 'tel', 1], c || {})}${field(['payee', 'Отримувач: як його видно в банку', 'text'], c || {})}<label class="c" style="margin-top:8px"><span class="g">Приймати оголошення в боті</span><input type="checkbox" role="switch" class="sw" name="enabled" ${c?.enabled ? 'checked' : ''}></label><p class="small mute" style="margin-top:6px">Номер побачить лише той, хто оформлює замовлення. Якщо вимкнути, оплачені оголошення покажуться до кінця терміну.</p><button class="btn w" style="margin-top:12px">Зберегти</button></form></div>
+  <div class="card" style="margin-top:12px"><b>Пошта для кодів</b><p class="small ${mail && !['ok', 'wait'].includes(mail) ? '' : 'mute'}" style="margin-top:4px">${mail === 'ok' ? 'Працює. Перевірено ' + esc(fDT(c.mail_at)) + '.' : mail === 'wait' ? 'Перевіряю…' : mail ? MAILE[mail] : 'Ще не перевіряли. Перевір, перш ніж вмикати.'}</p><div class="acts"><button class="btn ghost a full" data-act="adMail">Надіслати пробний лист собі</button></div></div>${botBack}`, { icon:tile('cash', 'gr', 1), sub:'Чужі вакансії в боті за оплату' });
+}
+function adOrder(id){
+  const o = S.ads.o.find(x => x.id === id); if (!o) return adSheet();
+  const B = (k, l, c = '') => `<button class="btn ${c}" data-act="adDo" data-id="${esc(id)}" data-k="${k}">${l}</button>`, l = S.ads.l.filter(a => a.order_id === id);
+  sheet(o.name, `<div style="margin-bottom:12px">${adSt(ADO, o.status)}</div>${o.status === 'paid' && o.mail_error ? `<div class="banner red">${F.warn}<span>${MAILE[o.mail_error]}</span></div>` : ''}<div class="card det">${dr('cash', 'gr', 'Сума', money(o.price))}${dr('doc', '', 'Назва переказу', 'Rekrutacja ' + o.no)}${dr('mail', 'rd', 'Пошта', o.email)}${dr('org', '', 'Фірма', o.firm)}${dr('clock', 'or', 'Замовлено', fDT(o.created_at))}${dr('ok', 'gr', 'Оплату підтверджено', o.paid_at ? fDT(o.paid_at) : '')}${dr('send', 'tgc', 'Код надіслано', o.mailed_at ? fDT(o.mailed_at) : '')}${dr('cal', 'pu', 'Доступ до', o.status === 'active' && !o.until ? '30 днів з першої публікації' : adDay(o.until))}</div>
+  ${l.length ? `<div class="card" style="margin-top:12px"><b>Оголошення</b>${l.map(adRow).join('')}</div>` : ''}
+  <div class="acts">${['new', 'claimed'].includes(o.status) ? B('paid', 'Оплату отримано', 'full') : ''}${o.status === 'claimed' ? B('unpaid', 'Грошей не видно', 'ghost full') : ''}${o.status === 'new' ? B('drop', 'Скасувати замовлення', 'ghost full') : ''}${o.status === 'paid' ? B('resend', 'Надіслати новий код', 'ghost a full') : ''}${/^\w+$/.test(o.username || '') ? `<a class="btn ghost a full" href="https://t.me/${esc(o.username)}" target="_blank" rel="noopener noreferrer">Написати в Telegram</a>` : ''}<button class="btn ghost full" data-act="ads">Назад</button></div>`, { icon:tile('man', 'or', 1), sub:'Замовлення №' + o.no });
+}
+function adOpen(id){
+  const a = S.ads.l.find(x => x.id === id); if (!a) return adSheet();
+  const o = S.ads.o.find(x => x.id === a.order_id) || {}, pic = a.look !== 'text' && !S.demo ? picOf(`${CFG.url}/functions/v1/tg-bot?ad=${a.id}&k=${a.photo_key}&r=${a.rev}`) : '', can = a.status === 'review' || a.status === 'live';
+  sheet(a.title, `<div style="margin-bottom:12px">${adSt(ADS, a.status)}</div><div class="card det">${dr('man', 'or', 'Рекрутер', [o.name, o.firm].filter(Boolean).join(', '))}${dr('pin', 'rd', 'Місто', a.city)}${dr('cash', 'gr', 'Ставка', rate(a))}${dr('clock', 'pu', 'Графік', a.schedule)}${dr('doc', '', 'Договір', DEAL[a.contract])}${dr('house', 'or', 'Житло', a.housing ? a.housing_details || 'Надається' : 'Без житла')}${dr('users', 'gr', 'Пари', { yes:'Беруть', no:'Не беруть' }[a.couples])}${dr('chat', '', 'Відгуків', String(a.leads))}</div>
+  ${pic || (a.look === 'text' ? '' : '<p class="small mute" style="margin-top:10px">Тут буде картинка оголошення.</p>')}<div class="card" style="margin-top:12px"><b>Опис</b><p style="margin-top:4px;white-space:pre-wrap;overflow-wrap:anywhere">${esc(a.details)}</p></div>${a.note ? `<div class="card" style="margin-top:12px"><b>Просили виправити</b><p style="margin-top:4px;white-space:pre-wrap">${esc(a.note)}</p></div>` : ''}
+  ${a.status === 'review' ? `<p class="small mute" style="margin-top:12px">Перевір: вакансія справжня, з людей не беруть грошей, немає вимог до віку, статі чи національності, на фото нічого зайвого.</p><div class="acts"><button class="btn full" data-act="adYes" data-id="${esc(id)}">Опублікувати в боті</button></div>` : ''}
+  ${can ? `<form class="card" data-form="adNo" data-id="${esc(id)}" style="margin-top:12px"><label class="f" for="adn" style="margin-top:0">${a.status === 'live' ? 'Зняти з показу. Чому?' : 'Повернути. Що виправити?'}</label><textarea id="adn" name="note" required minlength="3" maxlength="500" style="min-height:80px"></textarea><button class="btn ghost w" style="margin-top:10px">${a.status === 'live' ? 'Зняти й написати рекрутеру' : 'Повернути на виправлення'}</button></form>` : ''}<div class="acts"><button class="btn ghost full" data-act="ads">Назад</button></div>`, { icon:tile('case', '', 1), sub:'Оголошення рекрутера' });
+}
+const adPaid = () => setTimeout(() => S.demo || loadAds().then(() => appBadge()).catch(() => {}), 9000);
 const botBack = '<div class="acts"><button class="btn ghost full" data-act="botSheet">Назад до бота</button></div>';
 function botList(k){
   const l = k === 'talks' ? S.people.filter(p => p.last_at).sort((a, b) => Date.parse(b.last_at) - Date.parse(a.last_at)) : k === 'week' ? weekApps() : S.apps;
@@ -866,7 +902,7 @@ function pushCard(){
 // Бот працює на сервері, тут лише стан і те, що бачить кандидат у згоді RODO
 // Нове в боті: відгуки й підписки, яких на цьому телефоні ще не відкривали
 const setPeople = l => { S.people = l || []; S.subs = S.people.flatMap(p => p.wants.map(w => ({ ...w, p }))); };
-const loadNews = async () => setPeople(await q(S.sb.rpc('bot_people')));
+const loadNews = async () => { const [l] = await Promise.all([q(S.sb.rpc('bot_people')), loadAds().catch(e => console.error(e))]); setPeople(l); };
 const seenKey = () => 'bot-seen-' + (S.demo ? 'demo' : me());
 const seenAt = () => { try { const v = S.demo ? S.seen : localStorage.getItem(seenKey()); return v ? Date.parse(v) : Date.now() - 7 * 864e5; } catch(e){ return Date.now() - 7 * 864e5; } };
 const botNews = () => [...S.people.filter(p => p.unread).map(p => ({ m:p, at:p.last_at })), ...[...S.apps.map(a => ({ a, at:a.created_at })), ...S.subs.map(s => ({ s, at:s.created_at }))].filter(x => x.at && Date.parse(x.at) > seenAt())].sort((x, y) => Date.parse(y.at) - Date.parse(x.at));
@@ -874,7 +910,7 @@ const newsText = l => { const a = l.filter(x => x.a).length, s = l.filter(x => x
 const cnt = n => n ? `<span class="num" aria-label="Нових: ${n}">${n > 99 ? '99+' : n}</span>` : '';
 // Число на іконці застосунку; сервіс-воркер додає до нього, коли застосунок закрито
 function appBadge(){
-  if (S.demo || !S.user) return; const n = botNews().length;
+  if (S.demo || !S.user) return; const n = newsN();
   try { (n ? navigator.setAppBadge?.(n) : navigator.clearAppBadge?.())?.catch?.(() => {}); } catch(e){}
   if ('caches' in window) caches.open('recruit-badge').then(c => c.put('n', new Response(String(n)))).catch(() => {});
 }
@@ -884,9 +920,10 @@ let polling = false;
 async function poll(){
   if (polling || document.visibilityState !== 'visible' || !S.user || S.demo || S.loading || S.recover || S.busy) return; polling = true;
   try {
-    const key = x => x.m ? x.m.id + x.m.last_at : (x.a || x.s).id, was = new Set([...S.apps, ...S.subs].map(x => x.id).concat(botNews().map(key))), last = (await q(S.sb.from('applications').select('id').order('created_at', { ascending:false }).limit(1)))[0];
+    const wait = adWait().map(x => x.id), key = x => x.m ? x.m.id + x.m.last_at : (x.a || x.s).id, was = new Set([...S.apps, ...S.subs].map(x => x.id).concat(botNews().map(key))), last = (await q(S.sb.from('applications').select('id').order('created_at', { ascending:false }).limit(1)))[0];
     await loadNews(); if (last && !was.has(last.id)) await loadAll();
-    const l = botNews().filter(x => !was.has(key(x)) && x.m?.id !== S.chat); appBadge();
+    const l = botNews().filter(x => !was.has(key(x)) && x.m?.id !== S.chat), ad = adWait().filter(x => !wait.includes(x.id)); appBadge();
+    if (ad.length){ toast('💼 ' + (ad[0].price != null ? 'Рекрутер оплатив оголошення: перевір BLIK' : 'Нове оголошення на перевірку'), 4500); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); }
     if (l.length){ toast('🔔 У боті ' + newsText(l), 4500); if (!$('#ovl').innerHTML && document.activeElement?.id !== 'srch') render(); }
   } catch(e){ console.error(e); } polling = false;
 }
@@ -1027,10 +1064,14 @@ S.goal = savedGoal();
 const ACT = {
   auth:b => { S.authMail = $('#ae')?.value.trim() || S.authMail; S.authMode = b.dataset.id; S.authMsg = ''; render(); },
   chan:b => S.ch[b.dataset.id] ? chanSheet(b.dataset.id) : chanEdit(b.dataset.id), chanEdit:b => chanEdit(b.dataset.id), chanCopy:b => copy(S.ch[b.dataset.id].contact), botSheet:() => { botSheet(); seeNews(); if (S.tab === 'home') render(); }, pushTip:() => { try { localStorage.setItem('push-tip', '1'); } catch(e){} render(); },
+  ads:async () => { if (!S.demo) await loadAds(); adSheet(); }, adOrder:b => adOrder(b.dataset.id), adOpen:b => adOpen(b.dataset.id),
+  adDo:async b => { const { id, k } = b.dataset, o = S.ads.o.find(x => x.id === id); if (S.demo) o.status = { paid:'paid', unpaid:'new', drop:'cancelled', resend:'paid' }[k]; else { await q(S.sb.rpc('ad_act', { p_order:id, p_act:k })); await loadAds(); adPaid(); } appBadge(); render(); adOrder(id); toast({ paid:'Підтверджено. Надсилаю код на пошту', unpaid:'Рекрутера попросять перевірити оплату', drop:'Замовлення скасовано', resend:'Надсилаю новий код' }[k]); },
+  adYes:async b => { const a = S.ads.l.find(x => x.id === b.dataset.id); if (S.demo) a.status = 'live'; else { await q(S.sb.rpc('ad_judge', { p_ad:a.id, p_rev:a.rev, p_ok:true })); await loadAds(); } appBadge(); render(); adSheet(); toast('Опубліковано в боті'); },
+  adMail:async () => { if (S.demo) return toast('Це приклад, нічого не надіслано'); await q(S.sb.rpc('ad_mail_test')); toast('Перевіряю пошту'); await new Promise(r => setTimeout(r, 6000)); await loadAds(); adSheet(); },
   grpGo:b => { S.tab = 'publications'; S.pub = 'groups'; S.fil.publications = b.dataset.id; S.q.publications = S.city.publications = ''; render(); scrollTo(0, 0); }, grpAll:b => { S.fold['g:' + b.dataset.id] = true; render(); },
   fb:() => fbSheet(), fbEdit:() => fbEdit(),
   demo:() => { resetView(); S.demo = true; demoData(); render(); },
-  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; setPeople([]); S.fb = null; S.ch = {}; S.bot = null; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
+  exitDemo:() => { resetView(); S.demo = false; S.team = []; S.apps = []; setPeople([]); S.fb = null; S.ch = {}; S.bot = null; S.ads = { c:null, o:[], l:[] }; S.goal = savedGoal(); S.d = Object.fromEntries(TABLES.map(t => [t, []])); render(); },
   retry:() => boot(),
   go:b => { close(); S.tab = b.dataset.id; if (b.dataset.f){ S.fil[S.tab] = b.dataset.f; S.sub = 'pay'; S.pub = 'posts'; S.src = ''; S.lead = ''; S.q[S.tab] = S.city[S.tab] = ''; } render(); scrollTo(0, 0); },
   fil:b => { S.fil[b.dataset.t] = b.dataset.id; render(); },
@@ -1126,6 +1167,10 @@ const FORM = {
   chat:async (d, f) => { const id = f.dataset.id, body = d.body.trim(), v = d.vacancy || null; if (!body && !v) return toast('Напиши повідомлення або вибери вакансію.');
     if (S.demo) person(id).msgs.push({ id:'m' + Math.random(), dir:'out', body, vacancy_id:v, created_at:new Date().toISOString(), sent_at:new Date().toISOString() }); else await q(S.sb.rpc('bot_write', { p_chat:id, p_body:body, p_vacancy:v }));
     f.reset(); await chatLoad().catch(e => console.error(e)); toast(S.demo ? 'Це приклад, нічого не надіслано' : 'Надсилаю'); if (!S.demo) setTimeout(() => $('#msgs') && chatLoad().catch(() => {}), 2500); },
+  adCfg:async d => { const o = { id:true, price:Number(d.price), blik:d.blik.trim(), payee:d.payee.trim() || null, enabled:!!d.enabled }; if (!(o.price > 0) || !/^\+?\d[\d ]{8,18}$/.test(o.blik)) return toast('Впиши ціну й номер телефону для BLIK, лише цифри.');
+    if (o.enabled && !S.demo && S.ads.c?.mail_state !== 'ok') return toast('Спершу перевір пошту для кодів (нижче): без неї код не дійде.', 5000);
+    if (S.demo) Object.assign(S.ads.c, o); else { await q(S.sb.from('ad_config').upsert(o)); await loadAds(); } adSheet(); toast('Збережено'); },
+  adNo:async (d, f) => { const a = S.ads.l.find(x => x.id === f.dataset.id), note = d.note.trim(); if (S.demo) Object.assign(a, { status:'fix', note }); else { await q(S.sb.rpc('ad_judge', { p_ad:a.id, p_rev:a.rev, p_ok:false, p_note:note })); await loadAds(); } appBadge(); render(); adSheet(); toast('Рекрутер отримає повідомлення'); },
   bot:async d => { const o = { id:true, owner_id:d.owner_id || me(), admin_name:d.admin_name.trim(), admin_contact:d.admin_contact.trim(), enabled:!!d.enabled }; if (o.admin_name.length < 2 || o.admin_contact.length < 5) return toast('Заповни обидва поля.'); await q(S.sb.from('bot_config').upsert(o)); await loadBot(); settings(); toast('Збережено'); },
   tag:(d, f) => { const v = d.tag.trim().replace(/\s+/g, ' '), id = f.dataset.id, l = by('candidates', id).tags || [], t = allTags().find(x => x.toLowerCase() === v.toLowerCase()) || v; if (!v) return toast('Впиши мітку.'); return l.includes(t) ? tagSheet(id) : setTags(id, [...l, t]); },
   me:async d => { const n = d.name.trim(); if (!n) return toast('Впиши ім’я.'); await q(S.sb.from('team_members').update({ display_name:n }).eq('user_id', S.user.id)); S.team.find(m => m.user_id === S.user.id).display_name = n; toast('Збережено'); },
@@ -1196,7 +1241,7 @@ document.addEventListener('visibilitychange', async () => { if (document.visibil
 
 async function enter(){
   resetView(); S.loading = true; S.err = ''; render();
-  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.apps = []; setPeople([]); S.fb = null; S.ch = {}; S.bot = null; } } catch(e){ console.error(e); S.err = errMsg(e); }
+  try { if (S.user){ S.demo = false; await loadAll(); } else { S.d = Object.fromEntries(TABLES.map(t => [t, []])); S.keys = []; S.team = []; S.apps = []; setPeople([]); S.fb = null; S.ch = {}; S.bot = null; S.ads = { c:null, o:[], l:[] }; } } catch(e){ console.error(e); S.err = errMsg(e); }
   S.loading = false; render();
   // Стан бота йде з Telegram, тож головна його не чекає
   if (S.user && !S.demo && !S.err){ S.botWait = true; await Promise.all([loadBot().catch(e => console.error(e)), loadPush().then(() => S.pushSeen = true).catch(e => console.error(e))]); S.botWait = false; appBadge(); if (S.tab === 'home' && !$('#ovl').innerHTML) render(); }
