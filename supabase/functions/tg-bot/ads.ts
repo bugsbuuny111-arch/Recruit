@@ -30,10 +30,11 @@ const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const day = (d: string) => new Date(d).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric" });
 const mask = (e: string) => { const [n, d] = String(e || "").split("@"); return d ? `${n.slice(0, 2)}***@${d}` : ""; };
 
-export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut }: Any) {
+export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut, APP }: Any) {
   const rpc = async (f: string, o: Any) => must(await sb.rpc("bot_ad_" + f, o));
   const own = (u: Any) => rpc("me", { p_tg: u.tg_id });
   const pairs = (b: Any[]) => { const r: Any[][] = []; for (let i = 0; i < b.length; i += 2) r.push(b.slice(i, i + 2)); return r; };
+  const cab = (x: Any) => [{ text: x.cab, web_app: { url: APP + "?cab" } }]; // особистий кабінет у міні-застосунку
   const menu0 = (u: Any) => [btn(t(u).menu0, "home")];
   const money = (n: Any) => String(+n).replace(".", ",");
 
@@ -48,7 +49,7 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
     const list = part.map((v: Any, i: number) => `<b>${from + i + 1}. ${esc(cut(v.title || x.noname, 60))}</b>${v.city ? `, ${esc(v.city)}` : ""}\n${x.st[v.status]}${v.leads ? `  •  ${x.leads}: ${v.leads}` : ""}`).join("\n\n");
     const near = o?.until && Date.parse(o.until) - Date.now() < 10 * 864e5;
     return ask(u, `${h}<b>${x.title}</b>\n${!o ? x.over : o.until ? x.until(day(o.until)) : x.notyet}\n\n${list || x.none}`,
-      [...pairs(part.map((v: Any, i: number) => btn(`${from + i + 1}. ${cut(v.title || x.noname, 22)}`, "p:ad:" + v.id))), ...turn, ...(o ? [[btn(x.add, "p:new")]] : []), ...(me.open ? [[btn(x.resume, "p:pay")]] : u.adv.on && (!o || near) ? [[btn(x.renew, "p:order")]] : []), menu0(u)]);
+      [...pairs(part.map((v: Any, i: number) => btn(`${from + i + 1}. ${cut(v.title || x.noname, 22)}`, "p:ad:" + v.id))), ...turn, cab(x), ...(o ? [[btn(x.add, "p:new")]] : []), ...(me.open ? [[btn(x.resume, "p:pay")]] : u.adv.on && (!o || near) ? [[btn(x.renew, "p:order")]] : []), menu0(u)]);
   }
   async function order(u: Any, o: Any, head = "") {
     const x = a(u), h = head && head + "\n\n", no = String(o.no), e = esc(mask(o.email)), back = [menu0(u)];
@@ -170,7 +171,7 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
         else if (m.kind === "erase") await go(x.erase(esc(m.data.name), esc(m.data.phone), esc(m.data.title)), []);
         else if (m.kind === "lead" && m.lead) {
           const p = m.lead, i = p.info || {}, info = [i.start, i.who === "pair" && "pair", i.housing === "yes" && "yes"].filter(Boolean).map((k) => x.info[k as string]).filter(Boolean).join(", ");
-          await go(`${x.lead}\n${esc(m.title)}, ${esc(m.city)}\n\n👤 <b>${esc(p.name)}</b>\n📱 ${esc(p.phone)}${p.username ? `\n✈️ @${esc(p.username)}` : ""}${info ? `\nℹ️ ${info}` : ""}\n🌐 ${p.lang || "uk"}\n\n<i>${x.leadnote}</i>`, [[{ text: x.write, url: p.username ? `https://t.me/${p.username}` : `https://t.me/${p.phone}` }]]);
+          await go(`${x.lead}\n${esc(m.title)}, ${esc(m.city)}\n\n👤 <b>${esc(p.name)}</b>\n📱 ${esc(p.phone)}${p.username ? `\n✈️ @${esc(p.username)}` : ""}${info ? `\nℹ️ ${info}` : ""}\n🌐 ${p.lang || "uk"}\n\n<i>${x.leadnote}</i>`, [[{ text: x.write, url: p.username ? `https://t.me/${p.username}` : `https://t.me/${p.phone}` }], cab(x)]);
         }
         await done(m.id); await wait(60);
       } catch (e) {

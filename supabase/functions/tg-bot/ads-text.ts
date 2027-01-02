@@ -1,7 +1,7 @@
 // Тексти для рекрутерів, які платять за оголошення, і згода для людей, що на них відгукуються
 import type { Lang } from "./text.ts";
 const uk = {
-  menu: "💼 Опублікувати оголошення", title: "Ваші оголошення",
+  cab: "👤 Мій кабінет", menu: "💼 Опублікувати оголошення", title: "Ваші оголошення",
   intro: (p: string, d: number, n: number, left: number) => `<b>Оголошення для рекрутерів</b>\n\nВаші вакансії побачать люди, які шукають роботу в цьому боті, а підписники отримають сповіщення.\n\n${d > 30 ? `🎁 <b>Акція для нових: 3 місяці за ціною одного</b>\nЛише для перших ${n} рекрутерів, вільних місць: ${left}\nПотім ${p} zł за 30 днів\n\n` : ""}💰 <b>${p} zł за ${d} днів</b>, рахуємо від першої публікації\n📋 Оголошень — скільки завгодно\n🖼 Лише текст, ваше фото або наша картинка\n🙋 Відгуки приходять тільки вам, сюди в Telegram\n\nЯк це працює: замовлення → оплата BLIK → код на пошту → оголошення → наша перевірка → публікація.`,
   order: "🛒 Замовити доступ", renew: "🔁 Продовжити на 30 днів", resume: "💳 Моє замовлення",
   name: "Напишіть своє ім’я та прізвище.", badname: "Потрібні ім’я та прізвище, без цифр. Наприклад: Олена Коваль.", email: "На яку пошту надіслати код?", bademail: "Це не схоже на пошту. Приклад: olena@example.com.", firm: "Назва фірми. Якщо працюєте без неї, натисніть «Пропустити».", badfirm: "Закоротко або задовго. Напишіть назву до 80 знаків.", skip: "Пропустити",
@@ -25,7 +25,7 @@ const uk = {
 };
 type Text = typeof uk;
 const pl: Text = {
-  menu: "💼 Dodaj ogłoszenie", title: "Twoje ogłoszenia",
+  cab: "👤 Mój panel", menu: "💼 Dodaj ogłoszenie", title: "Twoje ogłoszenia",
   intro: (p, d, n, left) => `<b>Ogłoszenia dla rekruterów</b>\n\nTwoje oferty zobaczą osoby, które szukają pracy w tym bocie, a subskrybenci dostaną powiadomienie.\n\n${d > 30 ? `🎁 <b>Promocja dla nowych: 3 miesiące w cenie jednego</b>\nTylko dla pierwszych ${n} rekruterów, wolne miejsca: ${left}\nPotem ${p} zł za 30 dni\n\n` : ""}💰 <b>${p} zł za ${d} dni</b>, liczone od pierwszej publikacji\n📋 Ogłoszeń bez limitu\n🖼 Sam tekst, twoje zdjęcie albo nasza grafika\n🙋 Zgłoszenia trafiają tylko do ciebie, tutaj w Telegramie\n\nJak to działa: zamówienie → płatność BLIK → kod na e-mail → ogłoszenie → nasza weryfikacja → publikacja.`,
   order: "🛒 Zamów dostęp", renew: "🔁 Przedłuż o 30 dni", resume: "💳 Moje zamówienie",
   name: "Wpisz swoje imię i nazwisko.", badname: "Potrzebne są imię i nazwisko, bez cyfr. Na przykład: Anna Kowalska.", email: "Na jaki e-mail wysłać kod?", bademail: "To nie wygląda na e-mail. Przykład: anna@example.com.", firm: "Nazwa firmy. Jeśli działasz bez niej, naciśnij „Pomiń”.", badfirm: "Za krótko lub za długo. Wpisz nazwę do 80 znaków.", skip: "Pomiń",
@@ -48,7 +48,7 @@ const pl: Text = {
   consent: (n, e) => `To ogłoszenie innego rekrutera. Aby się zgłosić, potrzebujemy twojej zgody.\n\nTwoje imię i nazwisko, telefon, nazwę w Telegramie i odpowiedzi otrzyma <b>${n}</b> (kontakt: ${e}), aby zaproponować ci pracę. Bot tylko przekazuje zgłoszenie.\n\nZgoda jest dobrowolna. Dane możesz sprawdzić, poprawić lub usunąć: polecenie /delete albo kontakt powyżej. Skargę można złożyć do UODO.\n\nNikomu nie płać za zatrudnienie.`, applied: "Dziękujemy! Zgłoszenie przekazane ✅\nRekruter skontaktuje się z tobą.", delmine: "\n\n⚠️ Znikną też twoje ogłoszenia i opłacony dostęp.",
 };
 const ru: Text = {
-  menu: "💼 Опубликовать объявление", title: "Ваши объявления",
+  cab: "👤 Мой кабинет", menu: "💼 Опубликовать объявление", title: "Ваши объявления",
   intro: (p, d, n, left) => `<b>Объявления для рекрутеров</b>\n\nВаши вакансии увидят люди, которые ищут работу в этом боте, а подписчики получат уведомление.\n\n${d > 30 ? `🎁 <b>Акция для новых: 3 месяца по цене одного</b>\nТолько для первых ${n} рекрутеров, свободных мест: ${left}\nПотом ${p} zł за 30 дней\n\n` : ""}💰 <b>${p} zł за ${d} дней</b>, считаем с первой публикации\n📋 Объявлений — сколько угодно\n🖼 Только текст, ваше фото или наша картинка\n🙋 Отклики приходят только вам, сюда в Telegram\n\nКак это работает: заказ → оплата BLIK → код на почту → объявление → наша проверка → публикация.`,
   order: "🛒 Заказать доступ", renew: "🔁 Продлить на 30 дней", resume: "💳 Мой заказ",
   name: "Напишите своё имя и фамилию.", badname: "Нужны имя и фамилия, без цифр. Например: Елена Коваль.", email: "На какую почту отправить код?", bademail: "Это не похоже на почту. Пример: elena@example.com.", firm: "Название фирмы. Если работаете без неё, нажмите «Пропустить».", badfirm: "Слишком коротко или длинно. Напишите название до 80 знаков.", skip: "Пропустить",
@@ -71,7 +71,7 @@ const ru: Text = {
   consent: (n, e) => `Это объявление другого рекрутера. Чтобы откликнуться, нужно ваше согласие.\n\nВаши имя, телефон, имя в Telegram и ответы получит <b>${n}</b> (контакт: ${e}), чтобы предложить вам работу. Бот только передаёт отклик.\n\nСогласие добровольное. Данные можно посмотреть, исправить или удалить: команда /delete или контакт выше. Жалобу можно подать в UODO.\n\nНикому не платите за трудоустройство.`, applied: "Спасибо! Отклик передан ✅\nРекрутер свяжется с вами.", delmine: "\n\n⚠️ Ваши объявления и оплаченный доступ тоже исчезнут.",
 };
 const en: Text = {
-  menu: "💼 Post a job ad", title: "Your ads",
+  cab: "👤 My account", menu: "💼 Post a job ad", title: "Your ads",
   intro: (p, d, n, left) => `<b>Ads for recruiters</b>\n\nPeople looking for work in this bot will see your jobs, and subscribers will get an alert.\n\n${d > 30 ? `🎁 <b>New recruiters: 3 months for the price of one</b>\nOnly for the first ${n} recruiters, places left: ${left}\nThen ${p} zł for 30 days\n\n` : ""}💰 <b>${p} zł for ${d} days</b>, counted from the first publication\n📋 Unlimited ads\n🖼 Text only, your photo or our picture\n🙋 Applications come only to you, here in Telegram\n\nHow it works: order → BLIK payment → code by email → ad → our check → publication.`,
   order: "🛒 Order access", renew: "🔁 Extend by 30 days", resume: "💳 My order",
   name: "Type your first and last name.", badname: "We need a first and last name, no digits. For example: Anna Kowalska.", email: "Which email should we send the code to?", bademail: "This does not look like an email. Example: anna@example.com.", firm: "Company name. If you work without one, tap “Skip”.", badfirm: "Too short or too long. Up to 80 characters, please.", skip: "Skip",

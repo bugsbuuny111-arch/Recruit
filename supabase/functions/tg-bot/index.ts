@@ -319,7 +319,7 @@ async function applied(u: Any, r: string, thanks: string) {
   u.msg = null; return ask(u, x.what, [[btn(x.list, "res")], [btn(x.mine, "mine")], [btn(x.menu0, "home")]]);
 }
 
-const AD = ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut });
+const AD = ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut, APP });
 const MINI = mini({ loc, noted, mineIn, sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach, AD, TOKEN, json });
 async function handle(up: Any) {
   const q = up.callback_query, msg = up.message || q?.message, from = q?.from || msg?.from;
