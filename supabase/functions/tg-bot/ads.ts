@@ -10,6 +10,22 @@ const DEALS: [string, string][] = [["zlecenie", "umowa zlecenie"], ["o_prace", "
 const STEPS = ["title", "city", "rate", "rate_type", "schedule", "contract", "housing", "housing_details", "couples", "details", "look", "photo"];
 const ALPHA = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // без схожих 0/O, 1/I/L
 const LINK = /https?:|www\.|t\.me|@\w{4}/i, MAIL = /^[\w.+-]{1,64}@[\w-]+(\.[\w-]+)+$/;
+// Перевірка відповідей, спільна для чату й міні-застосунку. null — не підходить
+const line1 = (s: string) => s.trim().replace(/\s+/g, " ");
+export const PARSE: Record<string, (s: string) => Any> = {
+  name: (s) => /^\p{L}[\p{L}.'’ -]+ [\p{L}.'’ -]*\p{L}$/u.test(s) && s.length <= 80 || null,
+  email: (s) => MAIL.test(s) && s.length <= 120 || null,
+  firm: (s) => s.length > 1 && s.length <= 80 && !LINK.test(s) || null,
+  title: (r) => { const s = line1(r); return s.length < 3 || s.length > 100 || LINK.test(s) || !/\p{L}{3}/u.test(s) ? null : { title: s }; },
+  city: (r) => { const s = line1(r); return /^\p{L}[\p{L} .'’()-]{1,59}$/u.test(s) ? { city: /\(/.test(s) ? s : cityName(s) } : null; },
+  rate: (r) => {
+    const n = (line1(r).replace(/,(?=\d)/g, ".").match(/\d+(\.\d{1,2})?/g) || []).map(Number);
+    return n.length < 1 || n.length > 2 || n.some((y) => y < 10 || y > 500) || (n.length === 2 && n[1] < n[0]) ? null : { rate_min: n[0], rate_max: n[1] ?? null };
+  },
+  schedule: (r) => { const s = line1(r); return s.length < 3 || s.length > 200 || LINK.test(s) ? null : { schedule: s }; },
+  housing_details: (r) => { const s = line1(r); return s.length < 2 || s.length > 120 || LINK.test(s) ? null : { housing_details: s }; },
+  details: (r) => { const s = r.trim(); return s.length < 20 || s.length > 2000 || LINK.test(s) ? null : { details: s }; },
+};
 const norm = (s: string) => s.toUpperCase().replace(/[^A-Z0-9]/g, "");
 const day = (d: string) => new Date(d).toLocaleDateString("pl-PL", { timeZone: "Europe/Warsaw", day: "2-digit", month: "2-digit", year: "numeric" });
 const mask = (e: string) => { const [n, d] = String(e || "").split("@"); return d ? `${n.slice(0, 2)}***@${d}` : ""; };
@@ -103,32 +119,24 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
   function rules(u: Any) {
     const x = a(u), o = u.data.o; return ask(u, x.rules(esc(o.name + (o.firm ? ", " + o.firm : "")), esc(o.email), money(u.adv.price)), [[btn(x.agree, "p:ok")], [btn(x.edit, "p:order")], [btn(t(u).back, "p:home")]]);
   }
+  const code = async (u: Any, text: string) => { const c = norm(text); return c.length !== 10 ? "bad" : await rpc("code", { p_tg: u.tg_id, p_hash: await sha("ad:" + c) }); };
   async function enter(u: Any, text: string) {
-    const x = a(u), c = norm(text); if (c.length !== 10) return say(u.tg_id, x.badcode);
-    const r = await rpc("code", { p_tg: u.tg_id, p_hash: await sha("ad:" + c) });
+    const x = a(u), r = await code(u, text);
     return r === "ok" ? main(u, x.codeok) : r === "no" ? main(u) : say(u.tg_id, r === "limit" ? x.slow : r === "old" ? x.oldcode : x.badcode);
   }
   // Текст або фото у відповідь на питання
   async function text(u: Any, msg: Any): Promise<unknown> {
     const x = a(u), f = u.step.slice(3), raw = String(msg.text || "").trim(), one = raw.replace(/\s+/g, " "), no = (s: string) => say(u.tg_id, s);
     if (f === "code") return enter(u, raw);
-    if (f === "name") { if (!/^\p{L}[\p{L}.'’ -]+ [\p{L}.'’ -]*\p{L}$/u.test(one) || one.length > 80) return no(x.badname); await save(u, { step: "ad:email", data: { ...u.data, o: { ...u.data.o, name: one } } }); return ask(u, x.email, [[btn(t(u).back, "p:order")]]); }
+    if (f === "name") { if (!PARSE.name(one)) return no(x.badname); await save(u, { step: "ad:email", data: { ...u.data, o: { ...u.data.o, name: one } } }); return ask(u, x.email, [[btn(t(u).back, "p:order")]]); }
     if (f === "email" || f === "mail") {
-      if (!MAIL.test(one) || one.length > 120) return no(x.bademail);
+      if (!PARSE.email(one)) return no(x.bademail);
       if (f === "mail") { const r = await rpc("mail", { p_tg: u.tg_id, p_email: one }); await save(u, { step: "ad:code" }); if (r === "ok") { await ask(u, x.remailed(esc(mask(one))), [menu0(u)]); return flush(); } return r === "limit" ? no(x.nomail) : main(u); }
       await save(u, { step: "ad:firm", data: { ...u.data, o: { ...u.data.o, email: one } } }); return ask(u, x.firm, [[btn(x.skip, "p:nofirm")], [btn(t(u).back, "p:order")]]);
     }
-    if (f === "firm") { if (one.length < 2 || one.length > 80 || LINK.test(one)) return no(x.badfirm); await save(u, { step: "", data: { ...u.data, o: { ...u.data.o, firm: one } } }); return rules(u); }
+    if (f === "firm") { if (!PARSE.firm(one)) return no(x.badfirm); await save(u, { step: "", data: { ...u.data, o: { ...u.data.o, firm: one } } }); return rules(u); }
     if (f === "photo") { const id = msg.photo?.at(-1)?.file_id; return id ? put(u, f, { photo: id }) : no(x.bad.photo); }
-    if (f === "title") return one.length < 3 || one.length > 100 || LINK.test(one) || !/\p{L}{3}/u.test(one) ? no(x.bad.title) : put(u, f, { title: one });
-    if (f === "city") return /^\p{L}[\p{L} .'’()-]{1,59}$/u.test(one) ? put(u, f, { city: /\(/.test(one) ? one : cityName(one) }) : no(x.bad.city);
-    if (f === "rate") {
-      const n = (one.replace(/,(?=\d)/g, ".").match(/\d+(\.\d{1,2})?/g) || []).map(Number);
-      return n.length < 1 || n.length > 2 || n.some((y) => y < 10 || y > 500) || (n.length === 2 && n[1] < n[0]) ? no(x.bad.rate) : put(u, f, { rate_min: n[0], rate_max: n[1] ?? null });
-    }
-    if (f === "schedule") return one.length < 3 || one.length > 200 || LINK.test(one) ? no(x.bad.schedule) : put(u, f, { schedule: one });
-    if (f === "housing_details") return one.length < 2 || one.length > 120 || LINK.test(one) ? no(x.bad.housing_details) : put(u, f, { housing_details: one });
-    if (f === "details") return raw.length < 20 || raw.length > 2000 || LINK.test(raw) ? no(x.bad.details) : put(u, f, { details: raw });
+    if (PARSE[f]) { const p = PARSE[f](raw); return p ? put(u, f, p) : no(x.bad[f]); }
     return question(u, f); // тут відповідають кнопкою
   }
 
@@ -168,5 +176,5 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
       }
     }
   }
-  return { main, act, text, flush, rpc };
+  return { main, act, text, flush, rpc, code };
 }

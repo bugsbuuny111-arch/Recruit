@@ -5,6 +5,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import { a, ads } from "./ads.ts";
 import { draw, look } from "./card.ts";
 import { key, KM, list, name as cityName, near } from "./city.ts";
+import { mini } from "./mini.ts";
 import { LANGS, langOf, TX } from "./text.ts";
 
 const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -28,7 +29,8 @@ const esc = (v: unknown) => String(v ?? "").replace(/[&<>]/g, (c) => ({ "&": "&a
 const btn = (text: string, data: string) => ({ text, callback_data: data });
 const say = (id: number, text: string, rows?: Any[][], extra: Any = {}) => tg("sendMessage", { chat_id: id, text, parse_mode: "HTML", link_preview_options: { is_disabled: true }, ...(rows ? { reply_markup: { inline_keyboard: rows } } : {}), ...extra });
 const t = (u: Any) => TX[langOf(u)];
-const home = (u: Any) => [[btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).contact, "contact")], [btn(t(u).mine, "mine"), btn(t(u).lang, "lang")], ...(u.adv?.on || u.adv?.mine ? [[btn(a(u).menu, "p:home")]] : [])];
+const APP = "https://bugsbuuny111-arch.github.io/Recruit/app.html"; // міні-застосунок
+const home = (u: Any) => [[{ text: t(u).open, web_app: { url: APP } }], [btn(t(u).find, "find")], [btn(t(u).alerts, "subs")], [btn(t(u).contact, "contact")], [btn(t(u).mine, "mine"), btn(t(u).lang, "lang")], ...(u.adv?.on || u.adv?.mine ? [[btn(a(u).menu, "p:home")]] : [])];
 const rate = (v: Any, h: string) => v.rate_min == null && v.rate_max == null ? "" : `${[v.rate_min, v.rate_max].filter((x) => x != null).map((x) => String(+x).replace(".", ",")).join("–")} zł/${h} ${v.rate_type}`;
 const cut = (s: string, n: number) => s.length > n ? s.slice(0, n).trimEnd() + "…" : s;
 const DEAL: Record<string, string> = { zlecenie: "umowa zlecenie", o_prace: "umowa o pracę", tymczasowa: "praca tymczasowa", b2b: "B2B" };
@@ -87,17 +89,32 @@ async function picture(id: string, k: string) {
   if (!v || v.ad) { v = must(await sb.rpc("bot_ad_pic", { p_ad: id })); if (!v?.title) return json({ error: "Немає" }, 404); all = [v]; } // оголошення партнера можна малювати ще до публікації
   const { art, bg } = look(v, all);
   if (k !== await sign(v, art, bg)) return json({ error: "Немає доступу" }, 401);
-  return new Response(await draw(v, art, bg) as Any, { headers: { "Content-Type": "image/png" } });
+  return new Response(await draw(v, art, bg) as Any, { headers: { "Content-Type": "image/png", "Cache-Control": "public, max-age=86400" } }); // адреса змінюється разом із картинкою
 }
 
+// Картинка для міні-застосунку: готова, фото партнера або намальована. Ключ прив’язаний до самої картинки
+const shotKey = (v: Any) => sha(["shot", TOKEN, v.id, v.photo].join("|"));
+async function picUrl(v: Any, all: Any[]) {
+  const me = `${Deno.env.get("SUPABASE_URL")}/functions/v1/tg-bot`;
+  if (v.look === "text") return null; if (v.image_url) return v.image_url;
+  if (v.look === "own") return v.photo ? `${me}?shot=${v.id}&k=${await shotKey(v)}` : null;
+  const { art, bg } = look(v, v.ad ? [v] : all); return `${me}?card=${v.id}&k=${await sign(v, art, bg)}`;
+}
+async function file(photo: string, head: Any) {
+  const f = await tg("getFile", { file_id: photo }), r = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${f.file_path}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return json({ error: "Немає" }, 404);
+  return new Response(r.body, { headers: { ...head, "Content-Type": "image/jpeg" } });
+}
+async function shot(id: string, k: string) {
+  const v = /^[0-9a-f-]{36}$/.test(id) && (await vacancies()).find((y) => y.id === id && y.photo); if (!v || k !== await shotKey(v)) return json({ error: "Немає" }, 404);
+  return file(v.photo, { ...CORS, "Cache-Control": "public, max-age=86400", "X-Content-Type-Options": "nosniff" });
+}
 // Картинка оголошення партнера для перевірки в застосунку: ключ знає лише команда
 async function preview(id: string, k: string) {
   if (!/^[0-9a-f-]{36}$/.test(id) || !/^[0-9a-f-]{36}$/.test(k)) return json({ error: "Немає" }, 404);
   const v = must(await sb.rpc("bot_ad_pic", { p_ad: id, p_key: k })), head = { ...CORS, "Cache-Control": "private, max-age=600", "X-Content-Type-Options": "nosniff" }; if (!v) return json({ error: "Немає" }, 404);
   if (v.look === "ours") { const { art, bg } = look(v, [v]); return new Response(await draw(v, art, bg) as Any, { headers: { ...head, "Content-Type": "image/png" } }); }
   if (v.look !== "own" || !v.photo) return json({ error: "Немає" }, 404);
-  const f = await tg("getFile", { file_id: v.photo }), r = await fetch(`https://api.telegram.org/file/bot${TOKEN}/${f.file_path}`, { signal: AbortSignal.timeout(20000) }); if (!r.ok) return json({ error: "Немає" }, 404);
-  return new Response(r.body, { headers: { ...head, "Content-Type": "image/jpeg" } });
+  return file(v.photo, head);
 }
 
 const vacancies = async (): Promise<Any[]> => must(await sb.rpc("bot_jobs")); // свої й партнерські
@@ -162,9 +179,13 @@ async function subs(u: Any, head = "") {
 }
 // Контакти рекрутера з карток «Пошта» і «Viber» у застосунку. Telegram — той самий номер, що й Viber
 const PAGE = "https://bugsbuuny111-arch.github.io/Recruit/kontakt.html#"; // кнопки Telegram не відкривають viber: і mailto:
+async function reach() {
+  const r = ((must(await sb.rpc("bot_contacts")) as Any[]) || [])[0] || {}, d = String(r.phone || "").replace(/\D/g, "").replace(/^00/, ""), n = d.length === 9 ? "48" + d : d;
+  const phone = n.length > 9 && n.length < 16 ? n : "", mail = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(r.mail || "") ? r.mail : "";
+  return { phone, mail };
+}
 async function contacts(u: Any) {
-  const x = t(u), r = ((must(await sb.rpc("bot_contacts")) as Any[]) || [])[0] || {}, d = String(r.phone || "").replace(/\D/g, "").replace(/^00/, ""), n = d.length === 9 ? "48" + d : d;
-  const phone = n.length > 9 && n.length < 16 ? n : "", mail = /^[\w.+-]+@[\w-]+(\.[\w-]+)+$/.test(r.mail || "") ? r.mail : "", url = (text: string, to: string) => [{ text, url: to }], q = "&l=" + langOf(u);
+  const x = t(u), { phone, mail } = await reach(), url = (text: string, to: string) => [{ text, url: to }], q = "&l=" + langOf(u);
   if (!phone && !mail) return ask(u, x.nocontact, [[btn(x.back, "home")]]);
   return ask(u, [`<b>${x.where}</b>\n`, phone && `📱 +${phone} (Telegram, Viber)`, mail && `✉️ ${esc(mail)}`].filter(Boolean).join("\n"),
     [...(phone ? [url("✈️ Telegram", `https://t.me/+${phone}?text=${encodeURIComponent(x.hi)}`), url("💜 Viber", `${PAGE}viber=${phone}${q}`)] : []), ...(mail ? [url("✉️ " + x.mail, `${PAGE}mail=${encodeURIComponent(mail)}${q}`)] : []), [btn(x.back, "home")]]);
@@ -291,6 +312,7 @@ async function applied(u: Any, r: string, thanks: string) {
 }
 
 const AD = ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCard, t, wait, cut });
+const MINI = mini({ sb, tg, must, esc, save, vacancies, kindOf, picUrl, reach, AD, TOKEN, json });
 async function handle(up: Any) {
   const q = up.callback_query, msg = up.message || q?.message, from = q?.from || msg?.from;
   if (!from || from.is_bot || msg?.chat?.type !== "private") return;
@@ -394,6 +416,8 @@ const connect = () => ready ??= (async () => {
   await tg("setWebhook", { url: Deno.env.get("SUPABASE_URL") + "/functions/v1/tg-bot", secret_token: await hook(), allowed_updates: ["message", "callback_query"] });
   const cmds = (l: keyof typeof TX) => ["jobs", "alerts", "my", "contact", "lang", "delete"].map((command, i) => ({ command, description: TX[l].cmd[i] }));
   await Promise.all([tg("setMyCommands", { commands: cmds("uk") }), ...LANGS.map(([l]) => tg("setMyCommands", { commands: cmds(l), language_code: l }))]);
+  // Синя кнопка біля поля вводу відкриває міні-застосунок. Команди лишаються: їх видно після «/»
+  await tg("setChatMenuButton", { menu_button: { type: "web_app", text: TX.uk.open0, web_app: { url: APP } } }).catch((e) => console.error((e as Error).message));
   return me.username as string;
 })().catch((e) => { ready = null; throw e; });
 
@@ -402,6 +426,8 @@ Deno.serve(async (req) => {
   if (!TOKEN) return json({ ok: false, reason: "token" }, req.method === "GET" ? 200 : 401);
   const p = new URL(req.url).searchParams;
   if (req.method === "GET" && p.has("card")) { try { return await picture(p.get("card")!, p.get("k") || ""); } catch (e) { console.error("card", (e as Error).message); return json({ error: "Помилка" }, 500); } }
+  if (req.method === "GET" && p.has("shot")) { try { return await shot(p.get("shot")!, p.get("k") || ""); } catch (e) { console.error("shot", (e as Error).message); return json({ error: "Помилка" }, 500); } }
+  if (req.method === "POST" && p.has("app")) { try { return await MINI(req); } catch (e) { console.error("app", (e as Error).message || e); return json({ error: "Помилка" }, 500); } }
   if (req.method === "GET" && p.has("ad")) { try { return await preview(p.get("ad")!, p.get("k") || ""); } catch (e) { console.error("preview", (e as Error).message); return json({ error: "Помилка" }, 500); } }
   if (req.method === "GET") { try { return json({ ok: true, username: await connect() }); } catch (e) { console.error((e as Error).message); return json({ ok: false, reason: "telegram" }); } }
   if (req.method === "POST" && (p.has("run") || p.has("send"))) { // відповідаємо одразу, розсилка йде далі
