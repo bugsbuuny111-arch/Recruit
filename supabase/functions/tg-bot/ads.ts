@@ -41,7 +41,7 @@ export function ads({ sb, tg, sha, must, esc, btn, say, save, ask, show, sendCar
     const x = a(u), me = await own(u), o = me.access, h = head && head + "\n\n";
     await save(u, { step: "" });
     if (!o && me.open) return order(u, me.open, head);
-    if (!o && !me.ads.length) return u.adv.on ? ask(u, h + x.intro(money(u.adv.price), u.adv.days), [[btn(x.order, "p:order")], menu0(u)]) : ask(u, h + t(u).old, [menu0(u)]);
+    if (!o && !me.ads.length) return u.adv.on ? ask(u, h + x.intro(money(u.adv.price), u.adv.days, u.adv.promo, u.adv.left), [[btn(x.order, "p:order")], menu0(u)]) : ask(u, h + t(u).old, [menu0(u)]);
     // Оголошень може бути скільки завгодно, тож гортаємо по 10
     const P = 10, last = Math.max(0, Math.ceil(me.ads.length / P) - 1), p = Math.min(Math.max(0, at || 0), last), from = p * P, part = me.ads.slice(from, from + P);
     const turn = last ? [[btn("⬅️", "p:home:" + (p ? p - 1 : last)), btn(`${p + 1} / ${last + 1}`, "p:home:" + p), btn("➡️", "p:home:" + (p < last ? p + 1 : 0))]] : [];
